@@ -336,8 +336,9 @@ def dwsep(cin, cout):
 
 
 class Student(nn.Module):
-    # name: (encoder, decoder width)  ->  about 1.0M / 3.2M / 4.2M parameters
-    SIZES = {"tiny": ("mnv3_small", 16), "small": ("mnv3_large", 32), "base": ("effnet_b0", 32)}
+    # name: (encoder, decoder width)  ->  about 1.0M / 3.2M / 4.2M / 8.1M / 11.3M / 20.7M parameters
+    SIZES = {"tiny": ("mnv3_small", 16), "small": ("mnv3_large", 32), "base": ("effnet_b0", 32),
+             "b2": ("effnet_b2", 48), "b3": ("effnet_b3", 64), "v2s": ("effnetv2_s", 64)}
 
     def __init__(self, size="small", pretrained=True, dropout=0.0):
         super().__init__()
@@ -348,6 +349,9 @@ class Student(nn.Module):
             "mnv3_small": (models.mobilenet_v3_small, models.MobileNet_V3_Small_Weights),
             "mnv3_large": (models.mobilenet_v3_large, models.MobileNet_V3_Large_Weights),
             "effnet_b0": (models.efficientnet_b0, models.EfficientNet_B0_Weights),
+            "effnet_b2": (models.efficientnet_b2, models.EfficientNet_B2_Weights),
+            "effnet_b3": (models.efficientnet_b3, models.EfficientNet_B3_Weights),
+            "effnetv2_s": (models.efficientnet_v2_s, models.EfficientNet_V2_S_Weights),
         }[backbone]
         weights = weights_enum.DEFAULT if pretrained else None
         try:

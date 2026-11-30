@@ -73,12 +73,13 @@ def main():
     ap.add_argument("--device", default="auto")
     ap.add_argument("--runs", type=int, default=50, help="timed passes on the device (CPU: a fifth)")
     ap.add_argument("--no-teacher", action="store_true", help="students only (no model download)")
+    ap.add_argument("--students", default="tiny,small,base", help="comma-separated, e.g. small,b3,v2s")
     args = ap.parse_args()
     device = fz.pick_device(args.device)
     cpu = torch.device("cpu")
 
     models = [(f"Student {s}", fz.Student(s, pretrained=False), (fz.H, fz.W))
-              for s in ("tiny", "small", "base")]
+              for s in args.students.split(",")]
     if not args.no_teacher:
         from transformers import AutoModelForDepthEstimation
         t = TeacherNet(AutoModelForDepthEstimation.from_pretrained(TEACHER_ID))

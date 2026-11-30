@@ -28,7 +28,8 @@ def dwsep(cin, cout):
 
 
 class Student(nn.Module):
-    SIZES = {"tiny": ("mnv3_small", 16), "small": ("mnv3_large", 32), "base": ("effnet_b0", 32)}
+    SIZES = {"tiny": ("mnv3_small", 16), "small": ("mnv3_large", 32), "base": ("effnet_b0", 32),
+             "b2": ("effnet_b2", 48), "b3": ("effnet_b3", 64), "v2s": ("effnetv2_s", 64)}
 
     def __init__(self, size="small"):
         super().__init__()
@@ -36,7 +37,8 @@ class Student(nn.Module):
 
         backbone, w = self.SIZES[size]
         build = {"mnv3_small": models.mobilenet_v3_small, "mnv3_large": models.mobilenet_v3_large,
-                 "effnet_b0": models.efficientnet_b0}[backbone]
+                 "effnet_b0": models.efficientnet_b0, "effnet_b2": models.efficientnet_b2,
+                 "effnet_b3": models.efficientnet_b3, "effnetv2_s": models.efficientnet_v2_s}[backbone]
         self.enc = build(weights=None).features      # the trained weights are loaded afterwards
 
         taps = {}
