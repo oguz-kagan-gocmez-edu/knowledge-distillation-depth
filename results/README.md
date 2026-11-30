@@ -244,6 +244,7 @@ from memorizing the few labeled images by means other than the teacher.
 - `places_1_5`: ~16K indoor images from the Places365 validation set added to the unlabeled half of
   each batch (`--extra-pool`, see `scripts/prepare_places.py`). They have no depth; the metric scale
   still comes from the NYU labels only.
+- `places_decay_5`: the Places365 images on top of `strongaug_decay_5`, three seeds.
 - `fix_1_decay`: E4 + decay at 1% with 63k steps, three seeds.
 
 | Run | 1% best | 1% final | 5% best | 5% final | Baseline (best) |
@@ -254,6 +255,7 @@ from memorizing the few labeled images by means other than the teacher.
 | `strongaug_1_5` | 0.176 | 0.179 | 0.164 | 0.167 | E4 |
 | `places_1_5` | 0.177 | 0.178 | 0.164 | 0.168 | E4 |
 | `strongaug_decay_5` (3 seeds) | – | – | **0.159 ± 0.001** | 0.161 ± 0.001 | ~0.162 (`gtmask_decay` + `gtmask_seeds`) |
+| `places_decay_5` (3 seeds) | – | – | **0.159 ± 0.001** | 0.159 ± 0.002 | 0.159 (`strongaug_decay_5`) |
 | `fix_1_decay` (63k, 3 seeds) | 0.178 ± 0.007 | 0.220 ± 0.026 | – | – | E4 |
 
 - **Nothing improves 1%.** Every run stays at 0.176–0.178 or gets worse. At 1% the student
@@ -266,6 +268,10 @@ from memorizing the few labeled images by means other than the teacher.
 - **At 5% three changes each give −2% to −4%** (EMA 0.166, strong augmentation 0.164, Places365
   0.164, one seed each). Strong augmentation also adds to the best 5% recipe: `strongaug_decay_5`
   reaches 0.159 ± 0.001, about 2% below `gtmask_decay`, with a smaller spread between seeds.
+- **Extra images do not add to strong augmentation.** `places_decay_5` gives the same 0.159 ±
+  0.001 as `strongaug_decay_5` (RMSE 0.622 vs 0.625, δ1 0.764 vs 0.760, within seed noise). Both
+  add variety to the unlabeled half and the gains do not stack, so a larger Places365 subset from
+  the training archive was not tried.
 - **The slow encoder underfits.** `ema_1_5` has higher training losses and its best checkpoint is
   the last step; without `--enc-lr`, EMA alone (`ema_only_1_5`) is harmless and keeps the final
   step close to the best one.
@@ -524,6 +530,7 @@ its step for each seed); **final** = the last step. δ1–δ3: share of pixels w
 | `strongaug_decay_5` | 5% (2,312) | E4 semi_edge + decay + GT mask + strong aug | small | 24k | 3 | 0.159 ± 0.001 | 0.625 | 0.760 | 0.947 | 0.986 | 0.070 | 21k/21k/18k | 0.161 ± 0.001 | 0.624 | 0.758 |
 | `places_1_5` | 1% (462) | E4 semi_edge + Places365 | small | 24k | 1 | 0.177 | 0.692 | 0.724 | 0.924 | 0.974 | 0.078 | 21k | 0.178 | 0.686 | 0.726 |
 | `places_1_5` | 5% (2,312) | E4 semi_edge + Places365 | small | 24k | 1 | 0.164 | 0.659 | 0.749 | 0.935 | 0.977 | 0.073 | 21k | 0.168 | 0.649 | 0.746 |
+| `places_decay_5` | 5% (2,312) | E4 semi_edge + decay + GT mask + strong aug + Places365 | small | 24k | 3 | 0.159 ± 0.001 | 0.622 | 0.764 | 0.947 | 0.986 | 0.069 | 24k/21k/24k | 0.159 ± 0.002 | 0.621 | 0.764 |
 
 ---
 
