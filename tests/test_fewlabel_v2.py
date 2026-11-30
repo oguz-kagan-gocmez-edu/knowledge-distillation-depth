@@ -265,6 +265,23 @@ def test_measure_speed(tmp_path):
     assert abs(rows[1]["params_M"] - 3.15) < 0.01
 
 
+@pytest.mark.parametrize("size,params", [("b2", 8.08), ("b3", 11.28), ("v2s", 20.70)])
+def test_larger_students_build_and_match_the_hf_loader(size, params):
+    from kd_depth.core import H, Student, W
+
+    m = Student(size, pretrained=False).eval()
+    assert abs(sum(p.numel() for p in m.parameters()) / 1e6 - params) < 0.01
+    spec = importlib.util.spec_from_file_location("modeling", ROOT / "hf" / "modeling.py")
+    modeling = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modeling)
+    h = modeling.Student(size).eval()
+    h.load_state_dict(m.state_dict())
+    x = torch.rand(1, 3, H, W)
+    with torch.no_grad():
+        assert m(x).shape == (1, H, W)
+        assert torch.allclose(m(x), h(x))
+
+
 def test_ema_enc_lr_strong_aug_keep_old_signatures(fewlabel):
     import argparse
     keys = ("student", "teacher", "steps", "eval_every", "batch_size", "lr", "lambda_t", "lambda_e",
