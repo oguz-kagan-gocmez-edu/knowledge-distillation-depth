@@ -231,6 +231,47 @@ that budget. Not evaluated on the test set.
 - Licenses: Depth Anything V2 Base and Large are CC-BY-NC-4.0 (Small is Apache-2.0), so students
   trained from them are for non-commercial use only.
 
+### Fighting overfitting: EMA, strong augmentation, extra images, teacher decay at 1% (validation only)
+
+Run after the test set, decided on validation and not evaluated on the test set. Each run changes
+one thing on top of E4 (or on top of the best 5% recipe), to ask whether the student can be kept
+from memorizing the few labeled images by means other than the teacher.
+
+- `ema_1_5`: average of the weights (`--ema 0.999`) and a 10× lower encoder learning rate (`--enc-lr 0.1`).
+- `ema_only_1_5`: the average of the weights alone.
+- `strongaug_1_5`: strong color perturbation and blur on the student's input for unlabeled images (`--strong-aug`).
+- `strongaug_decay_5`: `--strong-aug` on top of `gtmask_decay` at 5%, three seeds.
+- `places_1_5`: ~16K indoor images from the Places365 validation set added to the unlabeled half of
+  each batch (`--extra-pool`, see `scripts/prepare_places.py`). They have no depth; the metric scale
+  still comes from the NYU labels only.
+- `fix_1_decay`: E4 + decay at 1% with 63k steps, three seeds.
+
+| Run | 1% best | 1% final | 5% best | 5% final | Baseline (best) |
+|---|---|---|---|---|---|
+| E4 (`fix_1_short`, `main_5_short`, 3 seeds) | 0.176 ± 0.001 | 0.181 ± 0.003 | 0.170 ± 0.001 | 0.172 ± 0.000 | – |
+| `ema_1_5` | 0.194 | 0.194 | 0.186 | 0.186 | E4 |
+| `ema_only_1_5` | 0.176 | 0.177 | 0.166 | 0.168 | E4 |
+| `strongaug_1_5` | 0.176 | 0.179 | 0.164 | 0.167 | E4 |
+| `places_1_5` | 0.177 | 0.178 | 0.164 | 0.168 | E4 |
+| `strongaug_decay_5` (3 seeds) | – | – | **0.159 ± 0.001** | 0.161 ± 0.001 | ~0.162 (`gtmask_decay` + `gtmask_seeds`) |
+| `fix_1_decay` (63k, 3 seeds) | 0.178 ± 0.007 | 0.220 ± 0.026 | – | – | E4 |
+
+- **Nothing improves 1%.** Every run stays at 0.176–0.178 or gets worse. At 1% the student
+  memorizes the 462 labeled images, and these changes act on the unlabeled half or on the
+  optimizer, not on that.
+- **Fading the teacher out at 1% is harmful over a long run.** In `fix_1_decay` the best
+  checkpoint (0.178) comes at 12k–24k, while the teacher weight is still at its full value. Over the
+  second half the labeled loss falls from 0.13 to 0.07 while validation AbsRel rises to 0.220 ±
+  0.026 (0.255 for seed 1). At 1% the teacher is the only thing that stops the memorization.
+- **At 5% three changes each give −2% to −4%** (EMA 0.166, strong augmentation 0.164, Places365
+  0.164, one seed each). Strong augmentation also adds to the best 5% recipe: `strongaug_decay_5`
+  reaches 0.159 ± 0.001, about 2% below `gtmask_decay`, with a smaller spread between seeds.
+- **The slow encoder underfits.** `ema_1_5` has higher training losses and its best checkpoint is
+  the last step; without `--enc-lr`, EMA alone (`ema_only_1_5`) is harmless and keeps the final
+  step close to the best one.
+- Places365 is for non-commercial research and education and must not be redistributed, so neither
+  the images nor models trained with them are in this repository or on Hugging Face.
+
 ### `gtmask_decay`: teacher only on unlabeled images (E4 + decay, seed 0)
 
 `--pool-gt --lambda-t-lab 0` on top of `--teacher-decay 0.5`: SILog on every labeled image in the
@@ -473,6 +514,16 @@ its step for each seed); **final** = the last step. δ1–δ3: share of pixels w
 | `teacher_large_1_5` | 5% (2,312) | E4 semi_edge, Large teacher | small | 24k | 1 | 0.166 | 0.664 | 0.745 | 0.933 | 0.975 | 0.074 | 18k | 0.172 | 0.676 | 0.731 |
 | `student_base_25` | 25% (11,562) | E4 semi_edge + decay + GT mask | base | 24k | 1 | 0.152 | 0.600 | 0.784 | 0.951 | 0.989 | 0.066 | 21k | 0.154 | 0.619 | 0.768 |
 | `student_base_100` | 100% (46,248) | E1 gt | base | 24k | 1 | 0.153 | 0.588 | 0.782 | 0.955 | 0.989 | 0.066 | 18k | 0.155 | 0.599 | 0.775 |
+| `fix_1_decay` | 1% (462) | E4 semi_edge + decay | small | 63k | 3 | 0.178 ± 0.007 | 0.698 | 0.718 | 0.922 | 0.973 | 0.079 | 21k/12k/24k | 0.220 ± 0.026 | 0.844 | 0.644 |
+| `ema_1_5` | 1% (462) | E4 semi_edge, EMA + encoder LR ×0.1 | small | 24k | 1 | 0.194 | 0.731 | 0.675 | 0.915 | 0.973 | 0.085 | 24k | 0.194 | 0.731 | 0.675 |
+| `ema_1_5` | 5% (2,312) | E4 semi_edge, EMA + encoder LR ×0.1 | small | 24k | 1 | 0.186 | 0.727 | 0.694 | 0.915 | 0.972 | 0.083 | 24k | 0.186 | 0.727 | 0.694 |
+| `ema_only_1_5` | 1% (462) | E4 semi_edge, EMA | small | 24k | 1 | 0.176 | 0.670 | 0.740 | 0.925 | 0.975 | 0.076 | 12k | 0.177 | 0.687 | 0.730 |
+| `ema_only_1_5` | 5% (2,312) | E4 semi_edge, EMA | small | 24k | 1 | 0.166 | 0.655 | 0.749 | 0.935 | 0.978 | 0.073 | 15k | 0.168 | 0.668 | 0.736 |
+| `strongaug_1_5` | 1% (462) | E4 semi_edge + strong aug | small | 24k | 1 | 0.176 | 0.667 | 0.738 | 0.929 | 0.976 | 0.076 | 18k | 0.179 | 0.664 | 0.736 |
+| `strongaug_1_5` | 5% (2,312) | E4 semi_edge + strong aug | small | 24k | 1 | 0.164 | 0.651 | 0.752 | 0.937 | 0.979 | 0.072 | 18k | 0.167 | 0.643 | 0.748 |
+| `strongaug_decay_5` | 5% (2,312) | E4 semi_edge + decay + GT mask + strong aug | small | 24k | 3 | 0.159 ± 0.001 | 0.625 | 0.760 | 0.947 | 0.986 | 0.070 | 21k/21k/18k | 0.161 ± 0.001 | 0.624 | 0.758 |
+| `places_1_5` | 1% (462) | E4 semi_edge + Places365 | small | 24k | 1 | 0.177 | 0.692 | 0.724 | 0.924 | 0.974 | 0.078 | 21k | 0.178 | 0.686 | 0.726 |
+| `places_1_5` | 5% (2,312) | E4 semi_edge + Places365 | small | 24k | 1 | 0.164 | 0.659 | 0.749 | 0.935 | 0.977 | 0.073 | 21k | 0.168 | 0.649 | 0.746 |
 
 ---
 

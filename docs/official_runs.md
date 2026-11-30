@@ -34,7 +34,7 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `ablation_1_5` | E2, E3 at 1% and 5% | 24k | 4 | 2 | done |
 | `budgets_25_100` | E5: E1 vs E4 at 25% and 100% | 24k | 4 | 2 | done |
 | `students_1_tiny`, `students_1_base` | E6: E1 vs E4 at 1% with ~1M and ~4M students | 24k | 4 | 2.5 | done |
-| `fix_1_decay` | optional: E4 at 1%, teacher weight falls to 0 over the second half | 63k | 3 | 4 | skipped (24k steps fixed the degradation) |
+| `fix_1_decay` | optional: E4 at 1%, teacher weight falls to 0 over the second half | 63k | 3 | 4 | done after the test set, validation only: worse (best 0.178 ± 0.007, final 0.220 ± 0.026) |
 | `decay_1_5_25` | E4 at 1%, 5% and 25% with `--teacher-decay 0.5`: does the decay remove the harm with many labels? | 24k | 3 | 1.5 | done |
 | `decay_100` | E4 at 100% with `--teacher-decay 0.5`, to complete the budget table | 24k | 1 | 0.5 | done |
 | `gtmask_decay` | E4 + decay at 1–100% with `--pool-gt --lambda-t-lab 0`: real depth on every labeled image in the batch, teacher only on unlabeled ones | 24k | 4 | 1.5 | done |
@@ -47,7 +47,7 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `teacher_large_1_5` | E4 at 1% and 5% with Depth Anything V2 Large (335M) as the teacher; validation only | 24k | 2 | 1.5 (+ teacher pass) | done (not on the test set) |
 | `ema_1_5` | E4 at 1% and 5% with an average of the weights (`--ema 0.999`) and a 10× lower encoder learning rate (`--enc-lr 0.1`); validation only | 24k | 2 | 1.5 | done: worse (0.194 at 1%, 0.186 at 5%) |
 | `strongaug_1_5` | E4 at 1% and 5% with strong color perturbation and blur on the student's input for unlabeled images (`--strong-aug`); validation only | 24k | 2 | 1.5 | done: 0.176 at 1% (same), 0.164 at 5% (better) |
-| `ema_only_1_5` | as `ema_1_5` but with the normal encoder learning rate, to see EMA on its own; validation only | 24k | 2 | 1.5 | to run |
+| `ema_only_1_5` | as `ema_1_5` but with the normal encoder learning rate, to see EMA on its own; validation only | 24k | 2 | 1.5 | done: 0.176 at 1% (same), 0.166 at 5% (better) |
 | `strongaug_decay_5` | `gtmask_decay` at 5% with `--strong-aug`, seeds 0, 1, 2; validation only | 24k | 3 | 2.5 | done: 0.159±0.001 (about −2% vs `gtmask_decay`) |
 | `places_1_5` | E4 at 1% and 5% with ~16K extra unlabeled indoor images from Places365 (`--extra-pool`, made by `scripts/prepare_places.py`); validation only | 24k | 2 | 1.5 (+ teacher pass on the extra images) | done: 0.177 at 1% (same), 0.164 at 5% (better) |
 | `places_decay_5` | `strongaug_decay_5` with the Places365 images of `places_1_5` (`--extra-pool`), seeds 0, 1, 2; validation only | 24k | 3 | 2.5 | to run |
