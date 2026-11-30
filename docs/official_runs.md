@@ -206,9 +206,9 @@ would justify a larger Places365 subset from the training archive.
 **Why the larger students:** a larger teacher did not help the small student (`teacher_base_1_5`:
 0.176 at 1%, 0.169 at 5%, the same as with the Small teacher), and the base student (4.23M) gained
 at most 2%. The question is whether a larger student can use what a larger teacher knows. The new
-students keep the decoder and swap the encoder: b3 (EfficientNet-B3, 11.3M parameters, 12.7 ms on
-an M4 Pro GPU) and v2s (EfficientNetV2-S, 20.7M, 16.2 ms), against 3.15M and 6.5 ms for the small
-student and 45 ms for the Small teacher. First `student_b3_100` and `student_v2s_100` (E1, all
+students keep the decoder and swap the encoder: b3 (EfficientNet-B3, 11.3M parameters, 16.7 ms on
+an M4 Pro GPU) and v2s (EfficientNetV2-S, 20.7M, 20.7 ms), against 3.15M and 8.5 ms for the small
+student, 45 ms for the Small teacher and 115 ms for the Base teacher (`results/speed`). First `student_b3_100` and `student_v2s_100` (E1, all
 labels) measure the students' own ceiling against 0.153 for the small and the base student
 (`budgets_25_100`, `student_base_100`); if neither gets clearly below that (about 0.145), student
 size is not the limit and the E4 runs are not needed. Otherwise the four E4 runs give a 2×2 design,

@@ -41,19 +41,27 @@ optimistic upper bound.
 
 **Model size and speed** (`speed`, Apple M4 Pro)
 
-| Model | Input | Parameters | Times smaller | GFLOPs | Latency, M4 Pro GPU |
+| Model | Input | Parameters | Times smaller than the Small teacher | GFLOPs | Latency, M4 Pro GPU |
 |---|---|---|---|---|---|
+| Teacher: Depth Anything V2 Base | 686×518 | 97.5M | 0.25× | 412.5 | 115.4 ms |
 | Teacher: Depth Anything V2 Small | 686×518 | 24.8M | 1× | 106.8 | 45.1 ms |
-| Teacher at the students' input size | 252×196 | 24.8M | 1× | 14.9 | 10.0 ms |
-| Student tiny (MobileNetV3-Small) | 256×192 | 0.98M | 25× | 0.21 | 7.0 ms |
+| Teacher Small at the students' input size | 252×196 | 24.8M | 1× | 14.9 | 10.1 ms |
+| Student tiny (MobileNetV3-Small) | 256×192 | 0.98M | 25× | 0.21 | 6.5 ms |
 | **Student small (MobileNetV3-Large)** | **256×192** | **3.15M** | **8×** | **0.74** | **8.5 ms** |
-| Student base (EfficientNet-B0) | 256×192 | 4.23M | 6× | 1.08 | 10.3 ms |
+| Student base (EfficientNet-B0) | 256×192 | 4.23M | 6× | 1.08 | 10.1 ms |
+| Student b2 (EfficientNet-B2) | 256×192 | 8.08M | 3× | 1.92 | 14.0 ms |
+| Student b3 (EfficientNet-B3) | 256×192 | 11.28M | 2.2× | 2.95 | 16.7 ms |
+| Student v2s (EfficientNetV2-S) | 256×192 | 20.70M | 1.2× | 6.66 | 20.7 ms |
 
-Batch 1, model only, median of 50 passes (`scripts/measure_speed.py`, `results/speed`). The teacher
-gets 686×518 for a 640×480 NYU image; the small student needs 144× fewer FLOPs and is 5× faster.
+Batch 1, model only, median of 50 passes (`scripts/measure_speed.py --students
+tiny,small,base,b2,b3,v2s --teachers small,base`, `results/speed`). The teachers get 686×518 for a
+640×480 NYU image; the small student needs 144× fewer FLOPs than the Small teacher and is 5× faster.
 At batch 1 the GPU time of the students is mostly launch overhead, so it shrinks less than the
 FLOPs. CPU numbers are in `results/speed`: PyTorch on macOS has no fast depthwise convolution, so
-there the students are not faster than the teacher at the same input size.
+there the students are not faster than the teacher at the same input size (v2s, whose first stages
+use plain convolutions, is the exception). The b2, b3 and v2s students and the Base teacher were
+added after the test set for the larger-student runs; the other rows are unchanged from the first
+measurement (within 0.5 ms).
 
 ### Summary: effect of the teacher by label budget
 

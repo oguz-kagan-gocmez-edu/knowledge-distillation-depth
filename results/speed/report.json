@@ -1,10 +1,10 @@
 {
  "run": {
-  "git_commit": "e8ca04b11d9734bcbc01c0ac717d2544bf0e7afc",
-  "git_branch": "results/speed-analysis",
-  "git_dirty": false,
-  "command": "python3 scripts/measure_speed.py --out results/speed",
-  "started_utc": "2026-11-16T15:01:03+00:00",
+  "git_commit": "4b733ea13d5001c64992cd30f7a390eea69b2e8f",
+  "git_branch": "results/speed-larger-models",
+  "git_dirty": true,
+  "command": "python3 scripts/measure_speed.py --students tiny,small,base,b2,b3,v2s --teachers small,base --out results/speed",
+  "started_utc": "2026-11-30T17:35:41+00:00",
   "python": "3.14.6",
   "torch": "2.14.1",
   "machine": "macOS-27.2.1-arm64-arm-64bit-Mach-O"
@@ -13,7 +13,9 @@
   "out": "results/speed",
   "device": "auto",
   "runs": 50,
-  "no_teacher": false
+  "no_teacher": false,
+  "students": "tiny,small,base,b2,b3,v2s",
+  "teachers": "small,base"
  },
  "device": "mps",
  "cpu_threads": 10,
@@ -26,8 +28,8 @@
    ],
    "params_M": 0.980441,
    "GFLOPs": 0.214851584,
-   "latency_ms_device": 6.977771000492794,
-   "latency_ms_cpu": 87.25360399876081
+   "latency_ms_device": 6.52635399819701,
+   "latency_ms_cpu": 84.63427149945346
   },
   {
    "model": "Student small",
@@ -37,8 +39,8 @@
    ],
    "params_M": 3.153393,
    "GFLOPs": 0.74011008,
-   "latency_ms_device": 8.481083500555542,
-   "latency_ms_cpu": 118.1918960000985
+   "latency_ms_device": 8.454166500087013,
+   "latency_ms_cpu": 114.81952099893533
   },
   {
    "model": "Student base",
@@ -48,8 +50,41 @@
    ],
    "params_M": 4.229949,
    "GFLOPs": 1.077956608,
-   "latency_ms_device": 10.345625500121969,
-   "latency_ms_cpu": 239.23752049995528
+   "latency_ms_device": 10.116687499248656,
+   "latency_ms_cpu": 235.4380834985932
+  },
+  {
+   "model": "Student b2",
+   "input_hw": [
+    192,
+    256
+   ],
+   "params_M": 8.084403,
+   "GFLOPs": 1.922801024,
+   "latency_ms_device": 14.032479501111084,
+   "latency_ms_cpu": 335.7103124999412
+  },
+  {
+   "model": "Student b3",
+   "input_hw": [
+    192,
+    256
+   ],
+   "params_M": 11.277177,
+   "GFLOPs": 2.948070016,
+   "latency_ms_device": 16.68856249852979,
+   "latency_ms_cpu": 445.92152100085514
+  },
+  {
+   "model": "Student v2s",
+   "input_hw": [
+    192,
+    256
+   ],
+   "params_M": 20.703753,
+   "GFLOPs": 6.658977792,
+   "latency_ms_device": 20.719666499644518,
+   "latency_ms_cpu": 72.37485399855359
   },
   {
    "model": "Teacher (Depth Anything V2 Small)",
@@ -59,8 +94,8 @@
    ],
    "params_M": 24.785089,
    "GFLOPs": 106.812803328,
-   "latency_ms_device": 45.14991700034443,
-   "latency_ms_cpu": 118.53839550076373
+   "latency_ms_device": 45.087291498930426,
+   "latency_ms_cpu": 126.08087449916638
   },
   {
    "model": "Teacher at the students' size",
@@ -70,8 +105,30 @@
    ],
    "params_M": 24.785089,
    "GFLOPs": 14.873324544,
-   "latency_ms_device": 10.000458000831713,
-   "latency_ms_cpu": 28.232833000402024
+   "latency_ms_device": 10.130541500984691,
+   "latency_ms_cpu": 27.130208001835854
+  },
+  {
+   "model": "Teacher (Depth Anything V2 Base)",
+   "input_hw": [
+    518,
+    686
+   ],
+   "params_M": 97.470785,
+   "GFLOPs": 412.44599424,
+   "latency_ms_device": 115.40808299832861,
+   "latency_ms_cpu": 282.8454789996613
+  },
+  {
+   "model": "Teacher (Depth Anything V2 Base) at the students' size",
+   "input_hw": [
+    196,
+    252
+   ],
+   "params_M": 97.470785,
+   "GFLOPs": 57.435429888,
+   "latency_ms_device": 20.185895500617335,
+   "latency_ms_cpu": 48.77624999971886
   }
  ]
 }
