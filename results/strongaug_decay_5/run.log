@@ -1,0 +1,50 @@
+Device: cuda | 1 recipes x 3 seeds x 24000 steps
+
+[1/3] Data (validation = held-out rooms) and teacher outputs
+  50688 images in 249 rooms -> 25 rooms held out for validation; pool 46248, val 1000
+  [pool] 46248 images from cache /content/cache/densedepth_pool46248_seed0/pool
+  [val] 1000 images from cache /content/cache/densedepth_pool46248_seed0/val1000
+
+[2/3] Training: labeled [2312] of 46248 images, recipes ['semi_edge']
+  -- E4 semi_edge, 2312 labeled, seed 0
+    ~29 min left for this run
+    step  3000  gt 0.277  teacher 0.350  edge 0.198  w_t 0.42  | val AbsRel 0.213  SILog 0.214  d1 0.670  scale x1.05
+    step  6000  gt 0.183  teacher 0.224  edge 0.090  w_t 0.83  | val AbsRel 0.180  SILog 0.198  d1 0.707  scale x0.96
+    step  9000  gt 0.159  teacher 0.190  edge 0.080  w_t 1.00  | val AbsRel 0.167  SILog 0.187  d1 0.730  scale x0.95
+    step 12000  gt 0.140  teacher 0.169  edge 0.075  w_t 1.00  | val AbsRel 0.169  SILog 0.192  d1 0.723  scale x0.94
+    step 15000  gt 0.124  teacher 0.153  edge 0.072  w_t 0.75  | val AbsRel 0.162  SILog 0.180  d1 0.752  scale x0.96
+    step 18000  gt 0.110  teacher 0.140  edge 0.069  w_t 0.50  | val AbsRel 0.162  SILog 0.177  d1 0.752  scale x0.96
+    step 21000  gt 0.100  teacher 0.134  edge 0.069  w_t 0.25  | val AbsRel 0.160  SILog 0.176  d1 0.754  scale x0.96
+    step 24000  gt 0.096  teacher 0.135  edge 0.069  w_t 0.00  | val AbsRel 0.160  SILog 0.175  d1 0.757  scale x0.96
+  -- E4 semi_edge, 2312 labeled, seed 1
+    ~20 min left for this run
+    step  3000  gt 0.276  teacher 0.348  edge 0.203  w_t 0.42  | val AbsRel 0.197  SILog 0.210  d1 0.669  scale x0.96
+    step  6000  gt 0.181  teacher 0.222  edge 0.088  w_t 0.83  | val AbsRel 0.178  SILog 0.193  d1 0.726  scale x0.99
+    step  9000  gt 0.156  teacher 0.188  edge 0.079  w_t 1.00  | val AbsRel 0.162  SILog 0.179  d1 0.764  scale x0.98
+    step 12000  gt 0.138  teacher 0.166  edge 0.074  w_t 1.00  | val AbsRel 0.167  SILog 0.182  d1 0.733  scale x0.97
+    step 15000  gt 0.122  teacher 0.151  edge 0.071  w_t 0.75  | val AbsRel 0.159  SILog 0.175  d1 0.763  scale x0.97
+    step 18000  gt 0.109  teacher 0.139  edge 0.069  w_t 0.50  | val AbsRel 0.161  SILog 0.174  d1 0.769  scale x0.99
+    step 21000  gt 0.099  teacher 0.132  edge 0.068  w_t 0.25  | val AbsRel 0.158  SILog 0.173  d1 0.764  scale x0.97
+    step 24000  gt 0.095  teacher 0.131  edge 0.068  w_t 0.00  | val AbsRel 0.160  SILog 0.174  d1 0.760  scale x0.97
+  -- E4 semi_edge, 2312 labeled, seed 2
+    ~20 min left for this run
+    step  3000  gt 0.280  teacher 0.350  edge 0.202  w_t 0.42  | val AbsRel 0.211  SILog 0.218  d1 0.663  scale x1.01
+    step  6000  gt 0.181  teacher 0.223  edge 0.089  w_t 0.83  | val AbsRel 0.178  SILog 0.200  d1 0.717  scale x0.97
+    step  9000  gt 0.158  teacher 0.190  edge 0.080  w_t 1.00  | val AbsRel 0.176  SILog 0.195  d1 0.714  scale x0.96
+    step 12000  gt 0.138  teacher 0.170  edge 0.076  w_t 1.00  | val AbsRel 0.170  SILog 0.184  d1 0.733  scale x0.97
+    step 15000  gt 0.123  teacher 0.153  edge 0.073  w_t 0.75  | val AbsRel 0.164  SILog 0.184  d1 0.741  scale x0.96
+    step 18000  gt 0.109  teacher 0.141  edge 0.070  w_t 0.50  | val AbsRel 0.160  SILog 0.178  d1 0.763  scale x0.98
+    step 21000  gt 0.100  teacher 0.134  edge 0.069  w_t 0.25  | val AbsRel 0.163  SILog 0.177  d1 0.759  scale x0.99
+    step 24000  gt 0.096  teacher 0.132  edge 0.069  w_t 0.00  | val AbsRel 0.162  SILog 0.177  d1 0.757  scale x0.99
+
+[3/3] Summary
+---------------------------------------------------------------------------------------------
+FEW-LABEL TEST  (validation: 1000 images from held-out rooms, best checkpoint; last = AbsRel at the final step)
+---------------------------------------------------------------------------------------------
+Labeled       Recipe            AbsRel    RMSE  d<1.25     vs gt  scale  best@           last
+2312 (5%)     E4 semi_edge       0.159   0.625   0.760            x0.96  21000   0.161 ±0.001  (best ±0.001)
+---------------------------------------------------------------------------------------------
+Reference     constant depth     0.402   1.345   0.343
+Reference     teacher (opt.)     0.110   0.519   0.881
+---------------------------------------------------------------------------------------------
+Saved: /content/drive/MyDrive/Colab Notebooks/kd_depth_v2/results/strongaug_decay_5/report.json and /content/drive/MyDrive/Colab Notebooks/kd_depth_v2/results/strongaug_decay_5/examples.png
