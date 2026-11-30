@@ -29,7 +29,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import kd_depth.core as fz  # noqa: E402
 from kd_depth.runinfo import run_info  # noqa: E402
 
-TEACHER_ID = "depth-anything/Depth-Anything-V2-Small-hf"
+TEACHER_IDS = {"small": "depth-anything/Depth-Anything-V2-Small-hf",
+               "base": "depth-anything/Depth-Anything-V2-Base-hf"}
 
 
 class TeacherNet(torch.nn.Module):
@@ -74,6 +75,7 @@ def main():
     ap.add_argument("--runs", type=int, default=50, help="timed passes on the device (CPU: a fifth)")
     ap.add_argument("--no-teacher", action="store_true", help="students only (no model download)")
     ap.add_argument("--students", default="tiny,small,base", help="comma-separated, e.g. small,b3,v2s")
+    ap.add_argument("--teachers", default="small", help="comma-separated: small, base")
     args = ap.parse_args()
     device = fz.pick_device(args.device)
     cpu = torch.device("cpu")
@@ -82,9 +84,12 @@ def main():
               for s in args.students.split(",")]
     if not args.no_teacher:
         from transformers import AutoModelForDepthEstimation
-        t = TeacherNet(AutoModelForDepthEstimation.from_pretrained(TEACHER_ID))
-        models += [("Teacher (Depth Anything V2 Small)", t, (518, 686)),
-                   ("Teacher at the students' size", t, (196, 252))]
+        for size in args.teachers.split(","):
+            t = TeacherNet(AutoModelForDepthEstimation.from_pretrained(TEACHER_IDS[size]))
+            name = f"Teacher (Depth Anything V2 {size.capitalize()})"
+            at_small = "Teacher" if size == "small" else name
+            small_name = f"{at_small} at the students' size"
+            models += [(name, t, (518, 686)), (small_name, t, (196, 252))]
 
     rows = []
     cpu_name = platform.processor() or platform.machine()
