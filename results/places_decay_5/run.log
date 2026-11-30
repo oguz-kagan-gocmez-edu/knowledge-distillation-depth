@@ -1,0 +1,54 @@
+Device: cuda | 1 recipes x 3 seeds x 24000 steps
+
+[1/3] Data (validation = held-out rooms) and teacher outputs
+  50688 images in 249 rooms -> 25 rooms held out for validation; pool 46248, val 1000
+  [pool] 46248 images from cache /content/cache/densedepth_pool46248_seed0/pool
+  [val] 1000 images from cache /content/cache/densedepth_pool46248_seed0/val1000
+  [extra] 16100 images from cache /content/cache/extra16100_85af478ea74101ff
+  extra unlabeled images: 16100 (E3/E4 only)
+
+[2/3] Training: labeled [2312] of 46248 images, recipes ['semi_edge']
+  -- E4 semi_edge, 2312 labeled, seed 0
+Downloading: "https://download.pytorch.org/models/mobilenet_v3_large-5c1a4163.pth" to /root/.cache/torch/hub/checkpoints/mobilenet_v3_large-5c1a4163.pth
+  0%|          | 0.00/21.1M [00:00<?, ?B/s] 86%|████████▌ | 18.1M/21.1M [00:00<00:00, 189MB/s]100%|██████████| 21.1M/21.1M [00:00<00:00, 196MB/s]
+    ~55 min left for this run
+    step  3000  gt 0.279  teacher 0.390  edge 0.207  w_t 0.42  | val AbsRel 0.209  SILog 0.211  d1 0.681  scale x1.03
+    step  6000  gt 0.187  teacher 0.279  edge 0.100  w_t 0.83  | val AbsRel 0.185  SILog 0.202  d1 0.708  scale x0.97
+    step  9000  gt 0.166  teacher 0.248  edge 0.090  w_t 1.00  | val AbsRel 0.171  SILog 0.190  d1 0.743  scale x0.99
+    step 12000  gt 0.148  teacher 0.232  edge 0.086  w_t 1.00  | val AbsRel 0.166  SILog 0.185  d1 0.740  scale x0.97
+    step 15000  gt 0.132  teacher 0.215  edge 0.083  w_t 0.75  | val AbsRel 0.164  SILog 0.178  d1 0.769  scale x1.01
+    step 18000  gt 0.118  teacher 0.204  edge 0.081  w_t 0.50  | val AbsRel 0.159  SILog 0.177  d1 0.770  scale x0.98
+    step 21000  gt 0.108  teacher 0.197  edge 0.080  w_t 0.25  | val AbsRel 0.158  SILog 0.177  d1 0.771  scale x0.98
+    step 24000  gt 0.103  teacher 0.197  edge 0.080  w_t 0.00  | val AbsRel 0.158  SILog 0.176  d1 0.767  scale x0.97
+  -- E4 semi_edge, 2312 labeled, seed 1
+    ~22 min left for this run
+    step  3000  gt 0.276  teacher 0.388  edge 0.210  w_t 0.42  | val AbsRel 0.192  SILog 0.206  d1 0.695  scale x0.99
+    step  6000  gt 0.183  teacher 0.279  edge 0.099  w_t 0.83  | val AbsRel 0.178  SILog 0.199  d1 0.698  scale x0.93
+    step  9000  gt 0.163  teacher 0.254  edge 0.091  w_t 1.00  | val AbsRel 0.174  SILog 0.190  d1 0.723  scale x0.96
+    step 12000  gt 0.145  teacher 0.230  edge 0.085  w_t 1.00  | val AbsRel 0.173  SILog 0.188  d1 0.726  scale x0.96
+    step 15000  gt 0.129  teacher 0.212  edge 0.082  w_t 0.75  | val AbsRel 0.166  SILog 0.179  d1 0.756  scale x0.98
+    step 18000  gt 0.115  teacher 0.199  edge 0.079  w_t 0.50  | val AbsRel 0.162  SILog 0.177  d1 0.759  scale x0.98
+    step 21000  gt 0.105  teacher 0.194  edge 0.079  w_t 0.25  | val AbsRel 0.160  SILog 0.176  d1 0.759  scale x0.98
+    step 24000  gt 0.101  teacher 0.192  edge 0.078  w_t 0.00  | val AbsRel 0.162  SILog 0.176  d1 0.760  scale x0.98
+  -- E4 semi_edge, 2312 labeled, seed 2
+    ~20 min left for this run
+    step  3000  gt 0.281  teacher 0.386  edge 0.209  w_t 0.42  | val AbsRel 0.204  SILog 0.215  d1 0.663  scale x1.01
+    step  6000  gt 0.185  teacher 0.278  edge 0.099  w_t 0.83  | val AbsRel 0.183  SILog 0.204  d1 0.721  scale x0.99
+    step  9000  gt 0.167  teacher 0.250  edge 0.091  w_t 1.00  | val AbsRel 0.173  SILog 0.189  d1 0.728  scale x0.96
+    step 12000  gt 0.148  teacher 0.232  edge 0.086  w_t 1.00  | val AbsRel 0.171  SILog 0.184  d1 0.742  scale x0.99
+    step 15000  gt 0.131  teacher 0.216  edge 0.083  w_t 0.75  | val AbsRel 0.163  SILog 0.178  d1 0.750  scale x0.97
+    step 18000  gt 0.117  teacher 0.204  edge 0.080  w_t 0.50  | val AbsRel 0.159  SILog 0.176  d1 0.771  scale x0.99
+    step 21000  gt 0.107  teacher 0.195  edge 0.079  w_t 0.25  | val AbsRel 0.159  SILog 0.176  d1 0.762  scale x0.97
+    step 24000  gt 0.103  teacher 0.196  edge 0.079  w_t 0.00  | val AbsRel 0.158  SILog 0.175  d1 0.767  scale x0.97
+
+[3/3] Summary
+---------------------------------------------------------------------------------------------
+FEW-LABEL TEST  (validation: 1000 images from held-out rooms, best checkpoint; last = AbsRel at the final step)
+---------------------------------------------------------------------------------------------
+Labeled       Recipe            AbsRel    RMSE  d<1.25     vs gt  scale  best@           last
+2312 (5%)     E4 semi_edge       0.159   0.622   0.764            x0.97  24000   0.159 ±0.002  (best ±0.001)
+---------------------------------------------------------------------------------------------
+Reference     constant depth     0.402   1.345   0.343
+Reference     teacher (opt.)     0.110   0.519   0.881
+---------------------------------------------------------------------------------------------
+Saved: /content/drive/MyDrive/Colab Notebooks/kd_depth_v2/results/places_decay_5/report.json and /content/drive/MyDrive/Colab Notebooks/kd_depth_v2/results/places_decay_5/examples.png

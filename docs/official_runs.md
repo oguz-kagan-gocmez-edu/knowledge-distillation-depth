@@ -50,7 +50,7 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `ema_only_1_5` | as `ema_1_5` but with the normal encoder learning rate, to see EMA on its own; validation only | 24k | 2 | 1.5 | done: 0.176 at 1% (same), 0.166 at 5% (better) |
 | `strongaug_decay_5` | `gtmask_decay` at 5% with `--strong-aug`, seeds 0, 1, 2; validation only | 24k | 3 | 2.5 | done: 0.159±0.001 (about −2% vs `gtmask_decay`) |
 | `places_1_5` | E4 at 1% and 5% with ~16K extra unlabeled indoor images from Places365 (`--extra-pool`, made by `scripts/prepare_places.py`); validation only | 24k | 2 | 1.5 (+ teacher pass on the extra images) | done: 0.177 at 1% (same), 0.164 at 5% (better) |
-| `places_decay_5` | `strongaug_decay_5` with the Places365 images of `places_1_5` (`--extra-pool`), seeds 0, 1, 2; validation only | 24k | 3 | 2.5 | to run |
+| `places_decay_5` | `strongaug_decay_5` with the Places365 images of `places_1_5` (`--extra-pool`), seeds 0, 1, 2; validation only | 24k | 3 | 2.5 | done: 0.159 ± 0.001 (same as `strongaug_decay_5`) |
 | `reg_1_aug` | E1 vs E4 at 1% with `--aug` (random zoom-in crop with depth divided by the zoom, color jitter) | 24k | 2 | 1 | done |
 | `reg_1_wd` | E1 vs E4 at 1% with weight decay 0.01 instead of 1e-4 | 24k | 2 | 1 | done |
 | `reg_1_drop` | E1 vs E4 at 1% with channel dropout 0.2 before the decoder head | 24k | 2 | 1 | done |
