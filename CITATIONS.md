@@ -28,6 +28,8 @@ models, libraries, datasets and methods, which must be cited in the report.
 - Scale-and-shift-invariant loss and multi-scale gradient matching: R. Ranftl et al. (MiDaS), TPAMI 2022.
 - Depthwise-separable decoder in the style of FastDepth: D. Wofk et al., ICRA 2019.
 - Knowledge distillation: G. Hinton et al., arXiv:1503.02531, 2015.
+- Pairwise feature distillation (`--lambda-f`): Y. Liu et al., "Structured knowledge distillation for
+  semantic segmentation", CVPR 2019 (arXiv:1903.04197).
 
 ## Libraries
 

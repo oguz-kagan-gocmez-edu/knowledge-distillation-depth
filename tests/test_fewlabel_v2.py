@@ -403,3 +403,140 @@ def test_extra_pool_runs_and_changes_only_e3_e4(tmp_path):
     run(tmp_path, "--out", str(tmp_path / "c"), "--ckpt-dir", str(tmp_path / "ck_c"), "--extra-pool", str(zp))
     c = results(tmp_path / "c")
     assert all(b[k]["runs"][0]["history"] == c[k]["runs"][0]["history"] for k in b)
+
+
+def test_region_affinity():
+    from kd_depth.core import NODES, pack_affinity, region_affinity
+    torch.manual_seed(0)
+    n = NODES[0] * NODES[1]
+    f = torch.randn(2, 8, *NODES)
+    a = region_affinity(f)
+    assert a.shape == (2, n, n) and a.abs().max() <= 1 + 1e-5
+    assert torch.allclose(a, a.transpose(1, 2), atol=1e-6)
+    assert torch.allclose(a.diagonal(dim1=1, dim2=2), torch.ones(2, n), atol=1e-5)
+    shift = torch.randn(2, 8, 1, 1)                               # only the differences between regions count
+    assert torch.allclose(region_affinity(3 * f + shift), a, atol=1e-4)
+    assert region_affinity(torch.randn(2, 5, 37, 49)).shape == (2, n, n)      # any channels, any grid
+    packed = pack_affinity(a)
+    assert packed.dtype == np.int8 and np.abs(packed / 127 - a.numpy()).max() <= 0.5 / 127 + 1e-5
+
+
+def test_flip_affinity_matches_flipped_features(fewlabel):
+    from kd_depth.core import NODES, region_affinity
+    torch.manual_seed(0)
+    f = torch.randn(3, 8, *NODES)
+    flip = torch.tensor([True, False, True])
+    g = f.clone()
+    g[flip] = g[flip].flip(-1)
+    assert torch.allclose(fewlabel.flip_affinity(region_affinity(f), flip), region_affinity(g), atol=1e-5)
+    none = torch.zeros(3, dtype=torch.bool)
+    assert torch.equal(fewlabel.flip_affinity(region_affinity(f), none), region_affinity(f))
+
+
+def test_feature_term(fewlabel):
+    from kd_depth.core import NODES, region_affinity
+    torch.manual_seed(0)
+    teacher = region_affinity(torch.randn(4, 16, *NODES))
+    f = torch.randn(4, 8, *NODES, requires_grad=True)
+    assert fewlabel.feature_term(f, region_affinity(f).detach()) < 1e-10
+    loss = fewlabel.feature_term(f, teacher)
+    loss.backward()
+    assert loss > 0 and f.grad.isfinite().all() and f.grad.abs().sum() > 0
+    assert torch.allclose(fewlabel.feature_term(f, teacher, w=torch.ones(4)), loss)
+    half = fewlabel.feature_term(f, teacher, w=torch.tensor([0.0, 0.0, 1.0, 1.0]))
+    assert torch.allclose(2 * half, fewlabel.feature_term(f[2:], teacher[2:]))    # weight 0 drops the image
+
+
+def test_student_features_do_not_change_the_prediction():
+    from kd_depth.core import NODES, Student
+    m = Student("tiny", pretrained=False).eval()
+    x = torch.rand(2, 3, 192, 256)
+    with torch.no_grad():
+        depth, feat = m(x, features=True)
+        assert torch.equal(depth, m(x))
+    assert feat.shape[0] == 2 and tuple(feat.shape[-2:]) == NODES
+
+
+def test_teacher_affinity_comes_from_the_last_encoder_layer():
+    from types import SimpleNamespace
+
+    from kd_depth.core import DepthAnythingTeacher, H, W, pack_affinity, region_affinity
+
+    layers = [torch.randn(2, 1 + 14 * 18, 6) for _ in range(4)]               # class token + 14 x 18 patches
+
+    class Neck(torch.nn.Module):
+        def forward(self, hidden, rows, cols):
+            return hidden
+
+    class Model(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.neck = Neck()
+
+        def forward(self, pixel_values):
+            self.neck(layers, 14, 18)
+            return SimpleNamespace(predicted_depth=torch.ones(2, 28, 36))
+
+    class Inputs(dict):
+        def to(self, device):
+            return self
+
+    t = DepthAnythingTeacher.__new__(DepthAnythingTeacher)                     # no download
+    t.device, t.model = torch.device("cpu"), Model()
+    t.proc = lambda images, return_tensors: Inputs(pixel_values=torch.zeros(2, 3, 196, 252))
+    disp, aff = t([None, None], affinity=True)
+    want = layers[-1][:, 1:].transpose(1, 2).reshape(2, 6, 14, 18)
+    assert disp.shape == (2, H, W) and np.array_equal(aff, pack_affinity(region_affinity(want)))
+    assert np.array_equal(t([None, None]), disp) and not t.model.neck._forward_pre_hooks
+
+
+def test_lambda_f_keeps_old_signatures(fewlabel):
+    import argparse
+    keys = ("student", "teacher", "steps", "eval_every", "batch_size", "lr", "lambda_t", "lambda_e",
+            "ramp", "clip", "no_pretrained", "data", "n_val", "val_scene_frac", "seed")
+    old = argparse.Namespace(**{k: 0 for k in keys})
+    new = argparse.Namespace(**{k: 0 for k in keys}, lambda_f=0.0)
+    assert fewlabel.run_signature("gt", 4, 0, 32, new) == fewlabel.run_signature("gt", 4, 0, 32, old)
+    new.lambda_f = 1.0
+    assert fewlabel.run_signature("gt", 4, 0, 32, new)["lambda_f"] == 1.0
+
+
+def test_feature_distillation_adds_to_an_existing_cache(tmp_path):
+    run(tmp_path, "--out", str(tmp_path / "a"))
+    pool = tmp_path / "cache" / "dummy_pool32_seed0" / "pool"
+    assert not (pool / "aff_small.npy").exists()                               # only built when needed
+    before = {f.name: f.stat().st_mtime_ns for f in pool.glob("*.npy")}
+    run(tmp_path, "--out", str(tmp_path / "b"), "--lambda-f", "1")
+    assert np.load(pool / "aff_small.npy", mmap_mode="r").dtype == np.int8
+    assert all((pool / k).stat().st_mtime_ns == v for k, v in before.items())  # nothing else is rebuilt
+    a, b = results(tmp_path / "a"), results(tmp_path / "b")
+    assert a["8/gt"]["runs"][0]["history"] == b["8/gt"]["runs"][0]["history"]  # E1 has no teacher
+    assert a["8/semi_edge"]["runs"][0]["history"] != b["8/semi_edge"]["runs"][0]["history"]
+
+
+def test_feature_distillation_resumes_and_works_with_extra_images(tmp_path):
+    zp = tmp_path / "indoor.zip"
+    _prepare_places().main([*_fake_places(tmp_path), "--out", str(zp)])
+    opts = ("--recipes", "semi_edge", "--lambda-f", "1", "--strong-aug", "--teacher-decay", "0.5",
+            "--pool-gt", "--lambda-t-lab", "0", "--extra-pool", str(zp))
+    run(tmp_path, "--out", str(tmp_path / "a"), "--ckpt-dir", str(tmp_path / "ck_a"), *opts)
+    assert (next((tmp_path / "cache").glob("extra6_*")) / "aff_small.npy").exists()
+    run(tmp_path, "--out", str(tmp_path / "b"), "--ckpt-dir", str(tmp_path / "ck_b"), *opts,
+        "--stop-after", "5")
+    run(tmp_path, "--out", str(tmp_path / "b"), "--ckpt-dir", str(tmp_path / "ck_b"), *opts)
+    a, b = results(tmp_path / "a"), results(tmp_path / "b")
+    assert all(a[k]["runs"][0]["history"] == b[k]["runs"][0]["history"] for k in a)
+
+
+def test_gather_affinity_reads_pool_and_extra(fewlabel):
+    aff = np.arange(4, dtype=np.int8)[:, None, None] * np.ones((1, 2, 2), np.int8)
+    pool = {"rgb": np.zeros((4, 1)), "aff": aff}
+    extra = {"aff": np.full((2, 2, 2), 9, np.int8)}
+    assert fewlabel.gather_affinity(pool, extra, np.array([3, 5, 1]))[:, 0, 0].tolist() == [3, 9, 1]
+    assert fewlabel.gather_affinity(pool, None, np.array([2, 0]))[:, 0, 0].tolist() == [2, 0]
+
+
+def test_feature_distillation_refuses_zoom_augmentation(tmp_path):
+    with pytest.raises(subprocess.CalledProcessError) as e:
+        run(tmp_path, "--out", str(tmp_path / "a"), "--lambda-f", "1", "--aug")
+    assert "--lambda-f cannot be used with --aug" in e.value.stderr

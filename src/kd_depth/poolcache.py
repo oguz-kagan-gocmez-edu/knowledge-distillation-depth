@@ -5,6 +5,10 @@ Each array is its own .npy file, opened with mmap_mode="r", so a pool of ~45K im
 the expensive teacher output (disp_<teacher>.npy + meta.json) can be kept elsewhere,
 e.g. on Google Drive, and copied back, while rgb/depth are rebuilt from the dataset.
 
+The teacher's region affinity (aff_<teacher>.npy, ~1.7 GB for the full pool) is only built for runs
+that use the feature loss. A cache that has no such file yet gets it from one more teacher pass; the
+files that are already there are not touched.
+
 meta.json stores a hash of the image list, so a reused teacher file always matches
 the images it was computed on.
 """
@@ -17,7 +21,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from kd_depth.core import H, W
+from kd_depth.core import NODES, H, W
 
 
 def list_hash(items):
@@ -29,7 +33,7 @@ def list_hash(items):
     return h.hexdigest()[:16]
 
 
-def _specs(n, teacher_tag, with_depth=True):
+def _specs(n, teacher_tag, with_depth=True, with_aff=False):
     specs = {
         "rgb": ((n, H, W, 3), np.uint8),
         "depth": ((n, H, W), np.float32),
@@ -37,11 +41,16 @@ def _specs(n, teacher_tag, with_depth=True):
     }
     if not with_depth:                                     # images without real depth
         del specs["depth"]
+    if with_aff:                                           # see core.region_affinity
+        nodes = NODES[0] * NODES[1]
+        specs[f"aff_{teacher_tag}"] = ((n, nodes, nodes), np.int8)
     return specs
 
 
-def build(cdir, n, samples, key, teacher_factory, teacher_tag, bs=8, tag="pool", with_depth=True):
-    """Return {"rgb", "depth", "disp"} as read-only memory-mapped arrays ("depth" only if with_depth).
+def build(cdir, n, samples, key, teacher_factory, teacher_tag, bs=8, tag="pool", with_depth=True,
+          with_aff=False):
+    """Return {"rgb", "depth", "disp", "aff"} as read-only memory-mapped arrays ("depth" only if
+    with_depth, "aff" only if with_aff).
 
     samples:          callable returning an iterator of (PIL RGB image, depth in meters or None)
     key:              fingerprint of the image list (see list_hash)
@@ -56,16 +65,16 @@ def build(cdir, n, samples, key, teacher_factory, teacher_tag, bs=8, tag="pool",
         if old != meta:
             raise SystemExit(f"{cdir} was built for different images ({old}, now {meta}). "
                              "Delete that folder or use another --cache-dir.")
-    specs = _specs(n, teacher_tag, with_depth)
+    specs = _specs(n, teacher_tag, with_depth, with_aff)
     missing = [k for k in specs if not (cdir / f"{k}.npy").exists()]
     if missing:
-        need_teacher = any(k.startswith("disp") for k in missing)
+        need_teacher = any(k.startswith(("disp", "aff")) for k in missing)
         print(f"  [{tag}] building {', '.join(missing)} for {n} images in {cdir}")
         _fill(cdir, n, samples(), specs, missing, teacher_factory if need_teacher else None, bs, tag)
         meta_path.write_text(json.dumps(meta))
     else:
         print(f"  [{tag}] {n} images from cache {cdir}")
-    return {("disp" if k.startswith("disp") else k): np.load(cdir / f"{k}.npy", mmap_mode="r")
+    return {k.split("_")[0]: np.load(cdir / f"{k}.npy", mmap_mode="r")
             for k in specs}
 
 
@@ -74,19 +83,26 @@ def _fill(cdir, n, samples, specs, missing, teacher_factory, bs, tag):
     out = {k: np.lib.format.open_memmap(tmp[k], mode="w+", dtype=specs[k][1], shape=specs[k][0])
            for k in missing}
     disp_key = next((k for k in missing if k.startswith("disp")), None)
+    aff_key = next((k for k in missing if k.startswith("aff")), None)
     teacher = teacher_factory() if teacher_factory else None
     batch, k, t0 = [], 0, time.perf_counter()
 
     def flush():
         nonlocal k
-        disp = teacher([b[0] for b in batch]) if teacher is not None else [None] * len(batch)
-        for (im, dep), d in zip(batch, disp):
+        disp = aff = [None] * len(batch)
+        if aff_key:
+            disp, aff = teacher([b[0] for b in batch], affinity=True)
+        elif teacher is not None:
+            disp = teacher([b[0] for b in batch])
+        for (im, dep), d, a in zip(batch, disp, aff):
             if "rgb" in out:
                 out["rgb"][k] = np.asarray(im.resize((W, H), Image.BILINEAR))
             if "depth" in out:
                 out["depth"][k] = np.asarray(Image.fromarray(dep).resize((W, H), Image.NEAREST))
             if disp_key:
                 out[disp_key][k] = d
+            if aff_key:
+                out[aff_key][k] = a
             k += 1
         batch.clear()
 

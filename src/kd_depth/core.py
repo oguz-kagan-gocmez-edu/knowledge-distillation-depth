@@ -27,6 +27,7 @@ import torch.nn.functional as F
 from PIL import Image
 
 H, W = 192, 256            # training / evaluation resolution
+NODES = (H // 16, W // 16)  # grid of image regions compared by the feature loss (12 x 16)
 MIN_D, MAX_D = 1e-3, 10.0  # valid depth range in meters (NYU is indoor, < 10 m)
 FULL_TRAIN = 50688         # size of the common NYU training subset (DenseDepth)
 RECIPES = {                # weights for (real-depth loss, teacher loss, edge loss)
@@ -208,6 +209,26 @@ def sample_iterator(args, split, n):
 # ----------------------------------------------------------------------------
 # Teacher
 # ----------------------------------------------------------------------------
+def region_affinity(feat):
+    """How similar the regions of each image are to each other: (B, C, h, w) -> (B, N, N), N = 12 * 16.
+
+    Cosine similarity of the features averaged over each region (pairwise distillation, Liu et al.,
+    CVPR 2019). The result does not depend on the number of channels, so a ViT teacher and a CNN
+    student can be compared without an extra layer. Unlike Liu et al., the image's mean feature is
+    subtracted first: without it all regions of the teacher look alike (mean similarity ~0.8).
+    """
+    if tuple(feat.shape[-2:]) != NODES:
+        feat = F.adaptive_avg_pool2d(feat, NODES)
+    f = feat.flatten(2)
+    f = F.normalize(f - f.mean(dim=2, keepdim=True), dim=1)
+    return f.transpose(1, 2) @ f
+
+
+def pack_affinity(aff):
+    """Similarities in [-1, 1] as int8 (steps of 1/127), to keep the cache small."""
+    return (aff.clamp(-1, 1) * 127).round().to(torch.int8).cpu().numpy()
+
+
 class DepthAnythingTeacher:
     IDS = {
         "small": "depth-anything/Depth-Anything-V2-Small-hf",
@@ -225,13 +246,30 @@ class DepthAnythingTeacher:
         self.params = sum(p.numel() for p in self.model.parameters())
 
     @torch.no_grad()
-    def __call__(self, pils):
+    def __call__(self, pils, affinity=False):
+        """Relative inverse depth (B, H, W); with affinity=True also the packed region affinity of
+        the encoder's last layer. The decoder's layers were not used because their affinity mostly
+        repeats the predicted depth, which the student already learns from the output."""
         inputs = self.proc(images=pils, return_tensors="pt").to(self.device)
-        with torch.autocast("cuda", dtype=torch.float16, enabled=self.device.type == "cuda"):
-            out = self.model(**inputs).predicted_depth          # relative inverse depth
+        tokens = {}
+
+        def keep(_, neck_args):                                 # (encoder layers, rows, columns)
+            layers, rows, cols = neck_args
+            tokens["last"] = layers[-1][:, -rows * cols:].transpose(1, 2).unflatten(2, (rows, cols))
+
+        hook = self.model.neck.register_forward_pre_hook(keep) if affinity else None
+        try:
+            with torch.autocast("cuda", dtype=torch.float16, enabled=self.device.type == "cuda"):
+                out = self.model(**inputs).predicted_depth      # relative inverse depth
+        finally:
+            if hook is not None:
+                hook.remove()
         out = F.interpolate(out.unsqueeze(1).float(), size=(H, W),
                             mode="bilinear", align_corners=False)
-        return out[:, 0].cpu().numpy()
+        out = out[:, 0].cpu().numpy()
+        if not affinity:
+            return out
+        return out, pack_affinity(region_affinity(tokens["last"].float().cpu()))   # MPS cannot pool this
 
 
 class DummyTeacher:
@@ -239,13 +277,17 @@ class DummyTeacher:
     name = "dummy-teacher"
     params = 0
 
-    def __call__(self, pils):
-        outs = []
+    def __call__(self, pils, affinity=False):
+        outs, rgbs = [], []
         for p in pils:
-            red = np.asarray(p.resize((W, H), Image.BILINEAR), np.float32)[..., 0] / 255.0
-            depth_guess = 9.0 * (1.0 - red) + 0.5
+            rgb = np.asarray(p.resize((W, H), Image.BILINEAR), np.float32) / 255.0
+            depth_guess = 9.0 * (1.0 - rgb[..., 0]) + 0.5
             outs.append(3.0 / depth_guess + 0.2)
-        return np.stack(outs)
+            rgbs.append(rgb)
+        if not affinity:
+            return np.stack(outs)
+        feat = torch.from_numpy(np.stack(rgbs)).permute(0, 3, 1, 2)          # color as "features"
+        return np.stack(outs), pack_affinity(region_affinity(feat))
 
 
 def align_teacher(disp, depth):
@@ -384,7 +426,8 @@ class Student(nn.Module):
         self.register_buffer("mean", torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1))
         self.register_buffer("std", torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1))
 
-    def forward(self, x):                     # x: (B, 3, H, W) in [0, 1]
+    def forward(self, x, features=False):     # x: (B, 3, H, W) in [0, 1]
+        """Depth in meters (B, H, W); with features=True also the decoder features at stride 16."""
         size = x.shape[-2:]
         x = (x - self.mean) / self.std
         skips = {}
@@ -393,12 +436,16 @@ class Student(nn.Module):
             if i in self.tap_idx:
                 skips[self.tap_idx[i]] = x
         y = self.bottleneck(x)
+        feat16 = None
         for s, up in zip((16, 8, 4, 2), self.ups):
             y = F.interpolate(y, size=skips[s].shape[-2:], mode="bilinear", align_corners=False)
             y = up(torch.cat([y, skips[s]], 1))
+            if s == 16:
+                feat16 = y
         y = F.interpolate(y, size=size, mode="bilinear", align_corners=False)
         y = self.head(self.drop(y))[:, 0]
-        return MIN_D + (MAX_D - MIN_D) * torch.sigmoid(y)   # depth in meters
+        depth = MIN_D + (MAX_D - MIN_D) * torch.sigmoid(y)   # depth in meters
+        return (depth, feat16) if features else depth
 
 
 # ----------------------------------------------------------------------------
