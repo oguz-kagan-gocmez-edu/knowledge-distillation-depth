@@ -5,7 +5,7 @@ Each folder has `report.json` (full config and metrics), `examples.png` and, for
 
 - **Teacher:** Depth Anything V2 Small (24.8M parameters) in every run except `teacher_base_1_5`
   and `teacher_large_1_5` (Base 97.5M and Large 335M).
-- **Students:** tiny (~1M), small (3.15M, the default) and base (~4M).
+- **Students:** tiny (~1M), small (3.15M, the default), base (~4M) and b3 (11.3M).
 - **Recipes:** E1 `gt` (labels only), E2 `gt_t` (+ teacher on labeled images), E3 `semi`
   (+ teacher on all images), E4 `semi_edge` (E3 + edge loss).
 - **Metrics:** validation for every run. The 654 test images were evaluated once, after the
@@ -202,7 +202,7 @@ on the test set.
   off completely.
 - All differences are 0.001–0.004, within one seed's noise, so 0.1 and 0.5 were not tried.
 
-### `teacher_base_1_5`, `teacher_large_1_5`, `student_base_25`, `student_base_100`: larger models (seed 0, validation only)
+### `teacher_base_1_5`, `teacher_large_1_5`, `student_base_25`, `student_base_100`, `b3_e1_100`: larger models (seed 0, validation only)
 
 Run after the test set with settings fixed beforehand, to ask whether a larger teacher or a larger
 student helps. Only `--teacher` or `--student` changes; everything else is the best setting for
@@ -217,13 +217,14 @@ that budget. Not evaluated on the test set.
 | Base | 97.5M | **0.106** | 0.176 | 0.178 | 0.169 | 0.174 |
 | Large | 335.3M | 0.121 | 0.178 | 0.182 | **0.166** | 0.172 |
 
-**Larger student** (base = EfficientNet-B0, 4.23M, against the small 3.15M student)
+**Larger student** (base = EfficientNet-B0, 4.23M, and b3 = EfficientNet-B3, 11.28M, against the
+small 3.15M student)
 
-| Labeled | Recipe | Small student | Base student | Folders |
-|---|---|---|---|---|
-| 1% | E4 | 0.176 | 0.174 | `fix_1_short`, `students_1_base` |
-| 25% | E4 + decay + GT mask | 0.155 ± 0.001 (3 seeds) | **0.152** | `gtmask_decay`, `gtmask_seeds`, `student_base_25` |
-| 100% | E1 | 0.153 | 0.153 | `budgets_25_100`, `student_base_100` |
+| Labeled | Recipe | Small student | Base student | b3 student | Folders |
+|---|---|---|---|---|---|
+| 1% | E4 | 0.176 | 0.174 | – | `fix_1_short`, `students_1_base` |
+| 25% | E4 + decay + GT mask | 0.155 ± 0.001 (3 seeds) | **0.152** | – | `gtmask_decay`, `gtmask_seeds`, `student_base_25` |
+| 100% | E1 | 0.153 | 0.153 | **0.144** | `budgets_25_100`, `student_base_100`, `b3_e1_100` |
 
 - The teacher's size does not change the student: the three teachers are within 0.004 of each
   other at both budgets, which is seed noise. This holds even though the Base teacher is itself 4%
@@ -232,10 +233,15 @@ that budget. Not evaluated on the test set.
   was trained at higher resolution; we did not test whether a larger input would close the gap.
 - A 35% larger student gives at most a small gain: −2% at 25% (one seed, outside the 3-seed spread
   of the small student) and nothing at 100%.
+- The b3 student is 6% better than the small one with all labels (0.144 vs 0.153; RMSE 0.574 vs
+  0.595, δ1 0.802 vs 0.781). One seed, but the gap is larger than the ~2.6% between two nearly
+  equal runs at this budget (see `gtmask_decay`). So student size does limit the result once labels
+  are plentiful, at 3.6× the parameters and 2× the GPU latency. Whether this carries over to
+  1% and 5% labels with a teacher is not tested yet.
 - With the base student too, 25% labels and the teacher match 100% labels without it
   (0.152 vs 0.153).
-- Neither change closes the gap to the teacher reference (~0.11). The limit lies in the student's
-  setting (input size, metric scale from few labels), not in the teacher.
+- No change closes the gap to the teacher reference (~0.11). A larger teacher does not help; a
+  clearly larger student (b3) does, but only part of the way.
 - Licenses: Depth Anything V2 Base and Large are CC-BY-NC-4.0 (Small is Apache-2.0), so students
   trained from them are for non-commercial use only.
 
@@ -285,6 +291,42 @@ from memorizing the few labeled images by means other than the teacher.
   step close to the best one.
 - Places365 is for non-commercial research and education and must not be redistributed, so neither
   the images nor models trained with them are in this repository or on Hugging Face.
+
+### `hp_*`: learning rate, teacher weight and edge weight (1%, seed 0, validation only)
+
+One setting changes at a time; the others keep their defaults (lr 5e-4, λ_t 1, λ_e 0.5). The default
+rows are seed 0 of `fix_1_short`, and λ_e 0 is E3 in `ablation_1_5`. Every run has 24k steps, so the
+learning rates are compared at an equal training budget. "Labeled SILog" is the training loss on the
+labeled images at the last step. E4 with the defaults gives 0.176 ± 0.001 over three seeds, so
+differences of about 0.003 or less are noise.
+
+| Setting | Value | AbsRel best | Best at | AbsRel final | RMSE | δ1 | Labeled SILog, 24k | Folder |
+|---|---|---|---|---|---|---|---|---|
+| Teacher weight λ_t (E4) | 0.25 | 0.195 | 9k | 0.223 | 0.755 | 0.677 | 0.072 | `hp_lt_025` |
+| | 0.5 | 0.185 | 9k | 0.198 | 0.707 | 0.699 | 0.095 | `hp_lt_05` |
+| | **1 (default)** | **0.177** | 21k | 0.179 | 0.718 | 0.715 | 0.138 | `fix_1_short` |
+| | 2 | 0.180 | 21k | 0.182 | 0.702 | 0.711 | 0.173 | `hp_lt_2` |
+| Edge weight λ_e (E4) | 0 (E3) | 0.177 | 21k | 0.180 | 0.710 | 0.713 | 0.128 | `ablation_1_5` |
+| | **0.5 (default)** | **0.177** | 21k | 0.179 | 0.718 | 0.715 | 0.138 | `fix_1_short` |
+| | 1 | 0.179 | 12k | 0.181 | 0.690 | 0.725 | 0.148 | `hp_le_1` |
+
+| Learning rate | E1 best | E1 final | E4 best | E4 final | E4 best at | E4 vs E1 | Folder |
+|---|---|---|---|---|---|---|---|
+| 2e-4 | 0.207 | 0.208 | 0.181 | 0.183 | 21k | −12.5% | `hp_lr_2e4` |
+| **5e-4 (default)** | 0.198 | 0.200 | 0.177 | 0.179 | 21k | −10.4% | `fix_1_short` |
+| 1e-3 | 0.198 | 0.198 | **0.175** | 0.176 | 18k | −11.3% | `hp_lr_1e3` |
+
+- **The teacher weight matters most.** With λ_t 0.25 almost all of the teacher's gain is gone (0.195
+  against 0.198 for E1), the best checkpoint comes at 9k and validation then rises to 0.223 while
+  the labeled loss falls to 0.072. A weak teacher does not stop the student from memorizing the 462
+  labeled images. λ_t 2 memorizes even less, but is not better than 1.
+- **The edge weight hardly matters** between 0 and 1 (0.177–0.179).
+- **The learning rate matters little between 5e-4 and 1e-3**; 2e-4 is worse for E1 (+5%) and
+  slightly worse for E4 (+2%). The best step at 2e-4 is 21k and validation is nearly flat over the
+  last steps, so there is no sign that the run was simply too short. No longer run was made to check.
+- **The gain from the teacher does not depend on the learning rate**: −10% to −13% at all three.
+- The defaults are at or within noise of the best value in every sweep. They stay as they are; the
+  test-set results were not chosen with these runs.
 
 ### `gtmask_decay`: teacher only on unlabeled images (E4 + decay, seed 0)
 
@@ -539,6 +581,15 @@ its step for each seed); **final** = the last step. δ1–δ3: share of pixels w
 | `places_1_5` | 1% (462) | E4 semi_edge + Places365 | small | 24k | 1 | 0.177 | 0.692 | 0.724 | 0.924 | 0.974 | 0.078 | 21k | 0.178 | 0.686 | 0.726 |
 | `places_1_5` | 5% (2,312) | E4 semi_edge + Places365 | small | 24k | 1 | 0.164 | 0.659 | 0.749 | 0.935 | 0.977 | 0.073 | 21k | 0.168 | 0.649 | 0.746 |
 | `places_decay_5` | 5% (2,312) | E4 semi_edge + decay + GT mask + strong aug + Places365 | small | 24k | 3 | 0.159 ± 0.001 | 0.622 | 0.764 | 0.947 | 0.986 | 0.069 | 24k/21k/24k | 0.159 ± 0.002 | 0.621 | 0.764 |
+| `b3_e1_100` | 100% (46,248) | E1 gt | b3 | 24k | 1 | 0.144 | 0.574 | 0.802 | 0.956 | 0.990 | 0.062 | 21k | 0.145 | 0.573 | 0.803 |
+| `hp_lt_025` | 1% (462) | E4 semi_edge, λ_t 0.25 | small | 24k | 1 | 0.195 | 0.755 | 0.677 | 0.906 | 0.967 | 0.087 | 9k | 0.223 | 0.893 | 0.617 |
+| `hp_lt_05` | 1% (462) | E4 semi_edge, λ_t 0.5 | small | 24k | 1 | 0.185 | 0.707 | 0.699 | 0.915 | 0.972 | 0.082 | 9k | 0.198 | 0.781 | 0.683 |
+| `hp_lt_2` | 1% (462) | E4 semi_edge, λ_t 2 | small | 24k | 1 | 0.180 | 0.702 | 0.711 | 0.918 | 0.973 | 0.080 | 21k | 0.182 | 0.690 | 0.718 |
+| `hp_lr_2e4` | 1% (462) | E1 gt, lr 2e-4 | small | 24k | 1 | 0.207 | 0.738 | 0.650 | 0.903 | 0.977 | 0.088 | 21k | 0.208 | 0.732 | 0.654 |
+| `hp_lr_2e4` | 1% (462) | E4 semi_edge, lr 2e-4 | small | 24k | 1 | 0.181 | 0.717 | 0.704 | 0.914 | 0.972 | 0.082 | 21k | 0.183 | 0.706 | 0.707 |
+| `hp_lr_1e3` | 1% (462) | E1 gt, lr 1e-3 | small | 24k | 1 | 0.198 | 0.710 | 0.685 | 0.914 | 0.975 | 0.082 | 15k | 0.198 | 0.713 | 0.686 |
+| `hp_lr_1e3` | 1% (462) | E4 semi_edge, lr 1e-3 | small | 24k | 1 | 0.175 | 0.711 | 0.720 | 0.916 | 0.972 | 0.079 | 18k | 0.176 | 0.706 | 0.720 |
+| `hp_le_1` | 1% (462) | E4 semi_edge, λ_e 1 | small | 24k | 1 | 0.179 | 0.690 | 0.725 | 0.924 | 0.973 | 0.078 | 12k | 0.181 | 0.707 | 0.713 |
 
 ---
 
