@@ -35,14 +35,15 @@
 \noindent
 Monocular depth estimation needs dense depth labels, which are expensive to collect, and the most
 accurate models are too large for small devices. I study whether a small student network
-(1--4M parameters) can learn metric depth from a few labeled images plus a large foundation
+(1--11M parameters) can learn metric depth from a few labeled images plus a large foundation
 model, Depth Anything V2 Small (24.8M parameters), that gives relative depth on every image.
 The student is trained with a scale-invariant loss on the labeled images and a
 scale-and-shift-invariant loss against the teacher on all images. On NYU Depth V2 I vary the
 share of labeled training images from 1\% to 100\% and compare against the same student trained
 on the labels only. With 1\% of the labels (462 images) the teacher lowers the test AbsRel of a
 3.15M-parameter student by 13\% (0.195 to 0.169, three seeds). The gain holds for other labeled
-subsets, other student sizes and together with the usual regularizers. It shrinks as labels are
+subsets, other student sizes, every learning rate I tried and together with the usual regularizers; the
+weight of the teacher loss is the hyperparameter that matters most. The gain shrinks as labels are
 added: with a constant teacher weight the student becomes worse than the label-only baseline from
 25\% labels on. Fading the teacher out over the second half of training and keeping it off the
 labeled images removes this harm and keeps a small gain at 5\% ($-5$\%) and 25\% ($-2$\%). An error
@@ -82,6 +83,9 @@ models on the standard test set only once, at the end. My main findings are:
         and no teacher loss on labeled images, remove the harm.
   \item The teacher improves the \emph{shape} of the depth map much more than its \emph{scale};
         the scale error is the same with and without it.
+  \item Among the hyperparameters the teacher weight matters most: at 1\% labels, a quarter of the
+        default weight loses almost the whole gain, while the edge weight and the learning rate change
+        little around their defaults.
   \item The 3.15M student needs 144$\times$ fewer FLOPs than the teacher and runs in 8.5\,ms.
 \end{itemize}
 All code, run logs and results are public.\footnote{\url{https://github.com/oguz-kagan-gocmez-edu/knowledge-distillation-depth}}
@@ -132,11 +136,13 @@ and converted to meters.
 \paragraph{Validation split by room.} Consecutive frames from the same room are almost identical,
 so a random validation split would measure memorization. I hold out 25 whole rooms (10\%) for
 validation and use 1,000 images from them. The remaining 46,248 images from 224 rooms form the
-training \emph{pool}. All choices in this report (training length, loss weights, teacher schedule)
-were made on this validation set. The 654 test images were used once, after all training runs had
-ended.\footnote{Two groups of extra seeds (Section~\ref{sec:gtmask}) were trained after this
+training \emph{pool}. All choices in this report (training length, teacher schedule) were made on
+this validation set. The 654 test images were used once, when the main study was
+complete.\footnote{Two groups of extra seeds (Section~\ref{sec:gtmask}) were trained after this
 evaluation. Their settings had been fixed before it; they only add seeds and were evaluated on the
-test set separately.}
+test set separately.} Later experiments (Sections~\ref{sec:hyper}, \ref{sec:overfit}
+and~\ref{sec:larger}) are reported on validation only, so that the test set
+does not influence any choice.
 
 \paragraph{Label budgets.} To simulate few labels, I keep the real depth for a random subset of
 the pool: 462 (1\%), 2,312 (5\%), 11,562 (25\%) or all 46,248 (100\%) images. The rest are treated
@@ -164,7 +170,8 @@ written for this project in PyTorch~\cite{paszke2019}. The encoder is an ImageNe
 backbone from torchvision~\cite{paszke2019}. The decoder takes the encoder features at strides 32,
 16, 8, 4 and 2: a $1\times1$ bottleneck, then four steps of bilinear upsampling, concatenation with
 the skip feature and a depthwise-separable convolution block, and finally a small head. A sigmoid
-maps the output to $[0.001, 10]$ meters. Three sizes are used:
+maps the output to $[0.001, 10]$ meters. Four sizes are used, the largest only in
+Section~\ref{sec:larger}:
 
 \begin{center}\small
 \begin{tabular}{@{}lllr@{}}
@@ -174,6 +181,7 @@ Size & Encoder & Decoder width & Parameters \\
 tiny  & MobileNetV3-Small~\cite{howard2019} & 16 & 0.98M \\
 small (default) & MobileNetV3-Large~\cite{howard2019} & 32 & 3.15M \\
 base  & EfficientNet-B0~\cite{tan2019} & 32 & 4.23M \\
+b3    & EfficientNet-B3~\cite{tan2019} & 32 & 11.28M \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -239,11 +247,12 @@ labeled images, only without the teacher.
 
 \subsection{Training and evaluation}
 
-All runs use AdamW~\cite{loshchilov2019} (learning rate $5\cdot10^{-4}$, weight decay $10^{-4}$),
+Unless a section says otherwise, all runs use AdamW~\cite{loshchilov2019} (learning rate $5\cdot10^{-4}$, weight decay $10^{-4}$),
 a one-cycle schedule~\cite{smith2019} with 10\% warm-up, gradient clipping at 1.0 and
 24,000 steps. Every 3,000 steps the model is evaluated on the 1,000 validation images; the
 checkpoint with the lowest validation AbsRel (``best'') is kept together with the final one.
-A run takes about 20 minutes on a Colab L4 GPU. In total I trained 88 runs ($\sim$32 GPU hours),
+A run of the small student takes about 20 minutes on a Colab L4 GPU. In total I trained 100 runs on
+the full pool ($\sim$43 GPU hours),
 with automatic resumption from checkpoints after disconnects.
 
 For the test set the prediction is upsampled from $256\times192$ to $640\times480$ and scored
@@ -304,7 +313,9 @@ Labeled & E1 (labels only) & E4 & E4 + decay & E4 + decay + GT mask \\
 \end{tabular}
 \caption{Test AbsRel ($\downarrow$) of the small student, best-on-validation checkpoints. Values
 with $\pm$ are the mean and standard deviation over three seeds, the others one seed. The decay and
-GT-mask variants are explained in Sections~\ref{sec:decay} and~\ref{sec:gtmask}.}
+GT-mask variants are explained in Sections~\ref{sec:decay} and~\ref{sec:gtmask}. Bold marks the
+lowest test value in a row; validation picks the same settings, except at 1\%, where E4 (0.176) and
+E4 + decay (0.175) are tied.}
 \label{tab:test}
 \end{table}
 
@@ -344,8 +355,8 @@ student from fitting its few labels exactly, and at the same time shows it many 
 
 \paragraph{Training length.} My original plan used 63k steps. At 1\% E4 then reached its best
 validation error in the middle of training and degraded later on two of three seeds (final AbsRel
-0.196 $\pm$ 0.011), while its predicted scale drifted. With 24k steps this no longer happened and
-the best results were the same, so all later runs use 24k steps.
+0.196 $\pm$ 0.011), while its predicted scale drifted. With 24k steps the late rise was much smaller and
+the best validation error was no worse (0.176 against 0.182), so all later runs use 24k steps.
 
 \subsection{Ablation: which part of the teacher helps}
 
@@ -388,13 +399,78 @@ students ($-7\%$, $-4\%$), with 63k steps ($-9\%$) and together with the usual r
   \label{fig:checks}
 \end{figure}
 
-\paragraph{Regularizers vs.\ the teacher.} Since E1 memorizes at 1\%, I tried the usual remedies,
-one at a time, on both recipes (validation AbsRel, E1 / E4): random zoom-in crops with color
-jitter, 0.195 / 0.173; weight decay 0.01 instead of $10^{-4}$, 0.198 / 0.173; and channel dropout
-0.2, 0.204 / 0.192. Augmentation helps a little (about 2\%), stronger weight decay does nothing
-(the network is mostly batch-normalized, so the scale of its weights barely matters), and dropout
-makes E4 underfit. None of them comes close to the teacher's gain, and the teacher's gain stays the
-same with augmentation or weight decay, so the two add up.
+\subsection{Effect of the hyperparameters}
+\label{sec:hyper}
+
+I changed one hyperparameter at a time at 1\% labels, where the teacher matters most, and kept
+everything else at its default (Table~\ref{tab:hyper}, Figure~\ref{fig:hyper}). All values are on
+validation. E4 with the defaults gives 0.176 $\pm$ 0.001 over three seeds, so differences of about
+0.003 or less are noise.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}lllccc@{}}
+\toprule
+& & & E1 & \multicolumn{2}{c}{E4} \\
+\cmidrule(lr){4-4}\cmidrule(lr){5-6}
+Hyperparameter & Default & Changed to & best & best & final \\
+\midrule
+Default setting & & -- & 0.198 & 0.177 & 0.179 \\
+\midrule
+Teacher weight $\lambda_t$ & 1 & 0.25 & -- & 0.195 & 0.223 \\
+                           &   & 0.5  & -- & 0.185 & 0.198 \\
+                           &   & 2    & -- & 0.180 & 0.182 \\
+Edge weight $\lambda_e$    & 0.5 & 0 (E3) & -- & 0.177 & 0.180 \\
+                           &     & 1      & -- & 0.179 & 0.181 \\
+Peak learning rate         & $5\cdot10^{-4}$ & $2\cdot10^{-4}$ & 0.207 & 0.181 & 0.183 \\
+                           &                 & $10^{-3}$       & 0.198 & 0.175 & 0.176 \\
+Training steps (3 seeds)   & 24k & 63k & 0.199 & 0.182 & 0.196 \\
+Weight decay               & $10^{-4}$ & 0.01 & 0.198 & 0.173 & 0.175 \\
+Dropout before the head    & 0 & 0.2 & 0.204 & 0.192 & 0.206 \\
+Zoom-in crops, color jitter & off & on & 0.195 & 0.173 & 0.183 \\
+\bottomrule
+\end{tabular}
+\caption{Validation AbsRel ($\downarrow$) at 1\% labels when one hyperparameter changes. Seed 0,
+except the 63k-step row (mean of three seeds; with 24k steps the three-seed means are 0.199 for E1 and
+0.176 for E4).}
+\label{tab:hyper}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{hyperparams.pdf}
+  \caption{Validation AbsRel at 1\% labels against the teacher weight, the edge weight and the
+  learning rate (seed 0). Solid: best checkpoint, dotted: last step. The dashed line is E1 with the
+  default settings.}
+  \label{fig:hyper}
+\end{figure}
+
+\paragraph{Teacher weight.} This is the most important one. With $\lambda_t = 0.25$ almost the whole
+gain is gone (0.195 against 0.198 for E1): the best checkpoint comes at 9k steps, and the validation
+error then rises to 0.223 while the training SILog falls to 0.072, against 0.138 with the default. A
+weak teacher no longer stops the student from memorizing its 462 labeled images. Doubling the
+weight keeps the training SILog higher (0.173) but does not improve the result further. The
+curve is thus steep below 1 and flat above it, so a weight that is too large is the safer mistake.
+
+\paragraph{Edge weight.} Between 0 and 1 it changes nothing beyond the noise, which agrees with the
+ablation.
+
+\paragraph{Learning rate.} The number of steps is fixed, so this compares learning rates at the same
+training budget. $5\cdot10^{-4}$ and $10^{-3}$ are equally good. $2\cdot10^{-4}$ is worse for E1
+(+5\%) and slightly worse for E4 (+2\%); its validation error is nearly flat over the last steps, so a
+longer run would probably not change this, but I did not test it. The teacher's gain is about the same at all
+three ($-13\%$, $-10\%$, $-11\%$): it does not come from a badly tuned baseline.
+
+\paragraph{Regularization.} Since E1 memorizes at 1\%, I also tried the usual remedies on both
+recipes. Augmentation helps a little (about 2\%), stronger weight decay does nothing for E1 and
+changes E4 by 2\%, within the noise (the network is mostly batch-normalized, so the scale of its weights barely
+matters), and dropout makes E4 worse. None of them comes close to the teacher's gain, and the gain
+stays the same with augmentation or weight decay, so they add to the teacher rather than
+replace it.
+
+I kept the defaults, which are within noise of the best value for the teacher weight, the
+edge weight and the learning rate. These three sweeps were run after the test evaluation and did
+not influence it.
 
 \subsection{Teacher decay}
 \label{sec:decay}
@@ -434,18 +510,65 @@ worse (0.188): the teacher on the labeled images was what stopped the student fr
 them. The best teacher setting therefore depends on the label budget, and no single recipe wins
 everywhere.
 
+\subsection{Other ways to reduce overfitting}
+\label{sec:overfit}
+
+After the test evaluation I tried four more ideas on validation, each on top of E4:
+an exponential moving average (EMA) of the student weights with decay 0.999, as in Mean
+Teacher~\cite{tarvainen2017}; strong color changes and blur on the student's unlabeled input
+images, while the teacher's target comes from the clean image, as in Depth
+Anything~\cite{yang2024dav1}; about 16,000 extra unlabeled indoor images from the validation set of
+Places365~\cite{zhou2018}; and the teacher decay at 1\% with 63k steps.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Setting & 1\% & 5\% \\
+\midrule
+E4 (3 seeds) & 0.176 $\pm$ 0.001 & 0.170 $\pm$ 0.001 \\
+E4 + EMA & 0.176 & 0.166 \\
+E4 + EMA, encoder learning rate $\times$0.1 & 0.194 & 0.186 \\
+E4 + strong perturbation & 0.176 & 0.164 \\
+E4 + Places365 images & 0.177 & 0.164 \\
+E4 + decay, 63k steps (3 seeds) & 0.178 $\pm$ 0.007 & -- \\
+\midrule
+E4 + decay + GT mask (3 seeds) & -- & 0.161 $\pm$ 0.003 \\
+\quad + strong perturbation (3 seeds) & -- & \best{0.159 $\pm$ 0.001} \\
+\quad + strong perturbation + Places365 (3 seeds) & -- & \best{0.159 $\pm$ 0.001} \\
+\bottomrule
+\end{tabular}
+\caption{Further attempts against overfitting: validation AbsRel ($\downarrow$), best checkpoint, one
+seed unless noted.}
+\label{tab:overfit}
+\end{table}
+
+Nothing improves the 1\% result (Table~\ref{tab:overfit}). There the student overfits to its 462
+labeled images, and these changes mostly act on the unlabeled half of the batch. Fading the teacher out in
+a long run is even harmful: the final error rises to 0.220 $\pm$ 0.026. At 5\% EMA, strong
+perturbation and the extra images each lower the error of E4 by 2--4\%. On top of the best 5\% recipe
+strong perturbation gives 0.159 against 0.161, which is within the seed spread, and the extra images
+add nothing to it. A ten times lower encoder learning rate makes the student underfit.
+
 \subsection{Larger teacher and larger student}
+\label{sec:larger}
 
 After the test, with settings fixed beforehand and on validation only, I changed only the teacher or
 only the student (seed 0). With Depth Anything V2 Base (97.5M) and Large (335M) as teachers, E4
 gets 0.176 and 0.178 at 1\% and 0.169 and 0.166 at 5\%, against 0.176 and 0.170 with Small: all
 within seed noise. This holds although the Base teacher is itself better than Small (aligned
-reference 0.106 vs.\ 0.110); at the cached $256\times192$ input the Large teacher is worse (0.121),
-which may be due to the low resolution, but I did not test this. The base student (EfficientNet-B0,
-4.23M) gets 0.152 at 25\% with decay and GT mask, against $0.155\pm0.001$ for the small student,
-and 0.153 at 100\% with E1, the same as the small student. So neither a 13$\times$ larger teacher nor a
-35\% larger student closes the gap to the teacher reference: the gain comes from the unlabeled
-images, not from model size.
+reference 0.106 vs.\ 0.110). The aligned reference of the Large teacher is worse (0.121); I did not
+investigate why. A 13$\times$ larger teacher thus does not help this student.
+
+For the student the picture depends on how much larger it is. The base student (EfficientNet-B0,
+4.23M) gets 0.152 at 25\% with decay and GT mask, against $0.155\pm0.001$ for the small student, and
+0.153 at 100\% with E1, the same as the small student. The b3 student (EfficientNet-B3, 11.28M)
+trained on all labels without a teacher gets 0.144 (RMSE 0.574, $\delta_1$ 0.802), 6\% below the
+small student (0.153, 0.595, 0.781). This is one seed, but the gap is clearly larger than the
+$\sim$0.004 between two nearly equal runs at this budget. With plenty of labels the size of the
+student is therefore part of the limit, at the price of 3.6$\times$ more parameters and twice the
+latency (Table~\ref{tab:speed}). I have not yet tested whether the larger student also gains more
+from the teacher when labels are few.
 
 \subsection{Where the teacher helps: shape vs.\ scale}
 
@@ -502,10 +625,11 @@ depth.
 Model & Input & Parameters & GFLOPs & Latency \\
 \midrule
 Teacher, Depth Anything V2 Small & $686\times518$ & 24.8M & 106.8 & 45.1\,ms \\
-Teacher at the students' input size & $252\times196$ & 24.8M & 14.9 & 10.0\,ms \\
-Student tiny & $256\times192$ & 0.98M & 0.21 & 7.0\,ms \\
+Teacher at the students' input size & $252\times196$ & 24.8M & 14.9 & 10.1\,ms \\
+Student tiny & $256\times192$ & 0.98M & 0.21 & 6.5\,ms \\
 \best{Student small} & $256\times192$ & \best{3.15M} & \best{0.74} & \best{8.5\,ms} \\
-Student base & $256\times192$ & 4.23M & 1.08 & 10.3\,ms \\
+Student base & $256\times192$ & 4.23M & 1.08 & 10.1\,ms \\
+Student b3 & $256\times192$ & 11.28M & 2.95 & 16.7\,ms \\
 \bottomrule
 \end{tabular}
 \caption{Size and speed, batch 1, model only, median of 50 passes on an Apple M4 Pro GPU.}
@@ -552,14 +676,18 @@ Fergus~\cite{eigen2015}, which used all labels. Recent large models remain far m
 \paragraph{Noise.} Most settings beyond the main comparison have a single seed. The 100\% sanity
 check showed that one seed can move AbsRel by $\sim$0.004 (2.5\%) with many labels, while with few
 labels the seed spread was smaller ($\pm$0.001--0.003). I therefore only call differences larger
-than about 3\% clear, and ran three seeds for every claim that depends on smaller differences.
+than about 3\% clear, and ran three seeds for the main claims that depend on smaller differences.
+
+\paragraph{Hyperparameters.} The sweeps change one value at a time, at 1\% labels and with one seed, so
+they do not show interactions, and the best teacher weight may differ at other budgets. I did
+not vary the batch size, the share of labeled images in a batch or the length of the teacher ramp.
 
 \paragraph{Selection on validation.} The test set was used once, but the recipes compared on it were
 chosen from many validation runs. The best setting per budget in Table~\ref{tab:test} is thus
 slightly optimistic; the plain E1 vs.\ E4 comparison, fixed in the proposal, is not.
 
 \paragraph{One dataset and one teacher.} All results are on indoor NYU images, and the main results
-use a single teacher (the larger teachers were tried on validation only, at one input size).
+use a single teacher (the larger teachers were tried on validation only).
 The conclusions about scale may change outdoors, where depth ranges are larger and the teacher's
 weakness at far distances matters more.
 
@@ -569,28 +697,30 @@ weakness at far distances matters more.
 A very small depth network can learn a great deal from a large relative-depth model when real depth
 is scarce. With 1\% of the labels, a 3.15M-parameter student trained with Depth Anything V2 Small
 nearly reaches the accuracy of the same student trained on five times more labels, and the gain is stable
-across labeled subsets, student sizes and regularizers. Its source is clear: the teacher supervises
+across labeled subsets, student sizes, learning rates and regularizers, as long as the teacher loss has
+enough weight. Its source is clear: the teacher supervises
 the unlabeled images and keeps the student from memorizing its few labels, and it mostly improves
 the shape of the depth map, while the metric scale must come from the labels. The value of the
 teacher falls as labels are added, and a constant teacher weight eventually hurts; letting the
 teacher fade out and keeping it off labeled images avoids this.
 
-\paragraph{Future work.} Three directions follow from the analysis. (1) A budget-aware schedule
+\paragraph{Future work.} Four directions follow from the analysis. (1) A budget-aware schedule
 that keeps the teacher on labeled images when labels are very few and turns it off when they are
 many, instead of choosing one recipe by hand. (2) Better scale: since the scale comes only from the
 labels, a scale estimated from few labels per scene, or the teacher's own metric variant, could
 target the error that the teacher cannot fix. (3) A teacher loss in depth rather than inverse depth,
-or weighted toward far pixels, to remove the loss beyond 6\,m. Methods that I found in the
-literature but did not test, such as an exponential moving average of the student weights or strong
-input perturbations for the student, could add to the teacher's regularizing effect at 1\%.
+or weighted toward far pixels, to remove the loss beyond 6\,m. (4) A larger student with few
+labels: the b3 student is clearly better with all labels, and it may also use more of what the teacher
+knows.
 
 %--------------------------------------------------------------------
 \section*{Code and Acknowledgements}
 
 All code was written for this project and is in the repository given in the introduction. It uses
-PyTorch and torchvision~\cite{paszke2019} (ImageNet-pretrained MobileNetV3 and EfficientNet-B0
-encoders), Hugging Face Transformers~\cite{wolf2020} (Depth Anything V2 Small weights from the
-authors' release~\cite{yang2024dav2}), the DenseDepth copy of NYU Depth V2~\cite{alhashim2018}, and
+PyTorch and torchvision~\cite{paszke2019} (ImageNet-pretrained MobileNetV3 and EfficientNet
+encoders), Hugging Face Transformers~\cite{wolf2020} (Depth Anything V2 weights from the
+authors' release~\cite{yang2024dav2}), the DenseDepth copy of NYU Depth V2~\cite{alhashim2018},
+images from Places365~\cite{zhou2018}, and
 the loss designs of Eigen et al.~\cite{eigen2014} and MiDaS~\cite{ranftl2022}. Training ran on
 Google Colab (NVIDIA L4) and an Apple M4 Pro laptop. The 1\%, 5\% and 25\% students are shared at
 \url{https://huggingface.co/oguzkagangocmez/kd-depth-students}.
@@ -645,6 +775,11 @@ In \emph{ECCV}, 2012.
 I.~Alhashim and P.~Wonka.
 High quality monocular depth estimation via transfer learning.
 \emph{arXiv:1812.11941}, 2018.
+
+\bibitem{zhou2018}
+B.~Zhou, A.~Lapedriza, A.~Khosla, A.~Oliva, and A.~Torralba.
+Places: A 10 million image database for scene recognition.
+\emph{IEEE TPAMI}, 2018.
 
 \bibitem{ranftl2022}
 R.~Ranftl, K.~Lasinger, D.~Hafner, K.~Schindler, and V.~Koltun.

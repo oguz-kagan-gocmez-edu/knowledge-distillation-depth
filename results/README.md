@@ -229,8 +229,9 @@ small 3.15M student)
 - The teacher's size does not change the student: the three teachers are within 0.004 of each
   other at both budgets, which is seed noise. This holds even though the Base teacher is itself 4%
   better than Small.
-- At the cached input size (256×192) the Large teacher is worse than Small (0.121 vs 0.110). It
-  was trained at higher resolution; we did not test whether a larger input would close the gap.
+- The Large teacher's aligned reference is worse than Small's (0.121 vs 0.110). All teachers see
+  the image at 686×518 and only their output is stored at 256×192; the reason for the gap was not
+  investigated.
 - A 35% larger student gives at most a small gain: −2% at 25% (one seed, outside the 3-seed spread
   of the small student) and nothing at 100%.
 - The b3 student is 6% better than the small one with all labels (0.144 vs 0.153; RMSE 0.574 vs
@@ -315,6 +316,8 @@ differences of about 0.003 or less are noise.
 | 2e-4 | 0.207 | 0.208 | 0.181 | 0.183 | 21k | −12.5% | `hp_lr_2e4` |
 | **5e-4 (default)** | 0.198 | 0.200 | 0.177 | 0.179 | 21k | −10.4% | `fix_1_short` |
 | 1e-3 | 0.198 | 0.198 | **0.175** | 0.176 | 18k | −11.3% | `hp_lr_1e3` |
+
+![Validation AbsRel against each hyperparameter](../figures/hyperparams.png)
 
 - **The teacher weight matters most.** With λ_t 0.25 almost all of the teacher's gain is gone (0.195
   against 0.198 for E1), the best checkpoint comes at 9k and validation then rises to 0.223 while

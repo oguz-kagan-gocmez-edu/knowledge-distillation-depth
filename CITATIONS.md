@@ -18,6 +18,8 @@ models, libraries, datasets and methods, which must be cited in the report.
 - **NYU Depth V2**. N. Silberman et al., "Indoor segmentation and support inference from RGBD images", ECCV 2012.
 - **DenseDepth training subset** (50,688 images) and its test split.
   I. Alhashim and P. Wonka, "High quality monocular depth estimation via transfer learning", arXiv:1812.11941, 2018.
+- **Places365** indoor validation images (extra unlabeled images for `--extra-pool`; not redistributed here).
+  B. Zhou et al., "Places: A 10 million image database for scene recognition", TPAMI 2018.
 - Hugging Face parquet copy `sayakpaul/nyu_depth_v2` (only for the streaming option in `scripts/feasibility.py`).
 
 ## Methods re-implemented
