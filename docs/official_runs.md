@@ -57,6 +57,7 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `hp_lt_025`, `hp_lt_05`, `hp_lt_2` | E4 at 1% with teacher weight λ_t 0.25, 0.5 and 2 instead of 1; validation only | 24k | 3 | 1–1.5 | done: 0.195, 0.185, 0.180 (λ_t 1: 0.177) |
 | `hp_lr_2e4`, `hp_lr_1e3` | E1 and E4 at 1% with peak learning rate 2e-4 and 1e-3 instead of 5e-4; validation only | 24k | 4 | 1.5–2 | done: E1 0.207 and 0.198, E4 0.181 and 0.175 (5e-4: 0.198, 0.177) |
 | `hp_le_1` | E4 at 1% with edge weight λ_e 1 instead of 0.5; validation only | 24k | 1 | 0.5 | done: 0.179 (λ_e 0.5: 0.177) |
+| `feat5_1_5`, `feat20_1_5` | E4 at 1% and 5% with feature distillation (`--lambda-f` 5 and 20); validation only | 24k | 4 | 2–3 (+ one teacher pass) | to run |
 | `reg_1_aug` | E1 vs E4 at 1% with `--aug` (random zoom-in crop with depth divided by the zoom, color jitter) | 24k | 2 | 1 | done |
 | `reg_1_wd` | E1 vs E4 at 1% with weight decay 0.01 instead of 1e-4 | 24k | 2 | 1 | done |
 | `reg_1_drop` | E1 vs E4 at 1% with channel dropout 0.2 before the decoder head | 24k | 2 | 1 | done |
@@ -244,3 +245,27 @@ memorizes the labeled images again (0.185 at 0.5, 0.195 at 0.25). λ_e from 0 to
 rate from 5e-4 to 1e-3 change E4 by 0.003 or less, and 2e-4 is slightly worse (0.181). The gain from
 the teacher is −10% to −13% at every learning rate. The defaults stay. Tables are in
 `results/README.md`.
+
+**Why `feat5_1_5` and `feat20_1_5`:** so far the student only learns from the teacher's output. These
+runs add feature distillation to E4: the image is divided into 12×16 regions, and the similarity of
+every pair of regions in the student's decoder (stride 16) must match that in the teacher (pairwise
+distillation, Liu et al., CVPR 2019). On NYU with a 2.7M student they found that the pairwise loss
+helps (AbsRel 0.181 → 0.175) while copying the teacher pixel by pixel does not. The similarity matrix
+does not depend on the number of channels, so a ViT teacher and a CNN student can be compared
+without extra layers, and the student's size and speed stay the same.
+
+Two choices were measured on NYU training images before any training run. The features come from the
+last layer of the teacher's encoder, not from its depth decoder: the decoder's region similarity
+mostly repeats the predicted depth (correlation about 0.8 with "on the same side of the mean depth",
+against 0.35 for the encoder), which the student already learns from the output. And the mean feature
+of each image is subtracted first, since otherwise the teacher's regions all look alike (mean
+similarity about 0.8 in its decoder). The weights were chosen from gradient sizes in the shared
+layers after a 300-step run: with λ_f 1 the feature loss pulls about 5 times less than the real-depth loss, so 5 is
+about equal to it and 20 is clearly stronger.
+
+Baselines on validation (E4): 0.176 at 1% (`fix_1_short`) and 0.170 at 5% (`main_5_short`), seed
+spread about ±0.002. A change counts only if it is clearly larger than that, and is then checked with
+seeds 1 and 2. The feature weight follows the same ramp as the other teacher terms. The first run
+makes one more teacher pass over the pool and adds about 1.7 GB to the teacher cache on Drive.
+`--lambda-f` cannot be combined with `--aug`, because the cached similarities are of the whole image.
+`RUN_NAME = "feat_1_5"` in the notebook runs both presets.

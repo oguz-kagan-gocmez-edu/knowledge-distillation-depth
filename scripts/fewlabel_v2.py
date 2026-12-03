@@ -24,6 +24,8 @@ Run from the repository root:
                                       # mini E5 sweep (1/5/25/100%), ~75 min
 --extra-pool adds unlabeled images without real depth (scripts/prepare_places.py) to the
 unlabeled half of E3/E4 batches.
+--lambda-f adds feature distillation to the teacher recipes (E2-E4): the student's regions must be
+similar to each other in the same way as in the teacher's encoder.
 Data defaults to data/nyu_data (zip or folder). Results go to results/fewlabel_v2/,
 the data + teacher cache to cache/.
 """
@@ -141,6 +143,12 @@ def cache_dirs(root, tag, n_pool, n_val, seed):
     return pool, val
 
 
+def uses_features(args):
+    """The feature loss is on and at least one recipe has a teacher: the cache needs its affinity."""
+    recipes = [r.strip() for r in args.recipes.split(",") if r.strip()]
+    return args.lambda_f > 0 and any(RECIPES[r]["teacher"] for r in recipes)
+
+
 def build_data(args, device):
     """Pool (labeled + unlabeled training images) and validation set, with teacher outputs.
 
@@ -151,7 +159,7 @@ def build_data(args, device):
     dummy = args.data == "dummy"
     tag = "dummy" if dummy else "densedepth"
     old = Path(args.cache_dir) / f"{tag}_pool{args.pool}_val{args.n_val}_seed{args.seed}_{args.teacher}.npz"
-    if old.exists() and not args.no_cache:
+    if old.exists() and not args.no_cache and not uses_features(args):   # no region affinity in there
         d = np.load(old)
         print(f"  loaded data + teacher outputs from cache {old.name}")
         meta = json.loads(str(d["meta"]))
@@ -198,7 +206,7 @@ def build_data(args, device):
             if d.exists():
                 shutil.rmtree(d)
     pool = poolcache.build(pool_dir, n_pool, pool_src, pool_key, make_teacher, args.teacher,
-                           args.teacher_batch, "pool")
+                           args.teacher_batch, "pool", with_aff=uses_features(args))
     val = poolcache.build(val_dir, n_val, val_src, val_key, make_teacher, args.teacher,
                           args.teacher_batch, "val")
     val = {k: np.asarray(v) for k, v in val.items()}           # small: keep in RAM
@@ -228,7 +236,8 @@ def open_extra(path):
 
 
 def build_extra(args, device):
-    """Extra unlabeled images and their teacher outputs ({"rgb", "disp", "key"}), or None.
+    """Extra unlabeled images and their teacher outputs ({"rgb", "disp", "key"}, with the feature
+    loss also "aff"), or None.
 
     They have no real depth: they only add views for the teacher term, in the unlabeled half of
     each batch. The cache folder is named after the image list, so the notebook's teacher-cache
@@ -250,7 +259,7 @@ def build_extra(args, device):
             yield Image.open(io.BytesIO(read(nm))).convert("RGB"), None
 
     extra = poolcache.build(cdir, len(names), samples, key, make_teacher, args.teacher,
-                            args.teacher_batch, "extra", with_depth=False)
+                            args.teacher_batch, "extra", with_depth=False, with_aff=uses_features(args))
     extra["key"] = key
     return extra
 
@@ -269,6 +278,19 @@ def gather(pool, extra, ii):
         rgb[own], depth[own], disp[own] = (pool[k][ii[own]] for k in ("rgb", "depth", "disp"))
     rgb[ext], disp[ext] = extra["rgb"][ii[ext] - n_pool], extra["disp"][ii[ext] - n_pool]
     return rgb, depth, disp
+
+
+def gather_affinity(pool, extra, ii):
+    """The teacher's region affinity at pool positions ii, as int8 (see gather)."""
+    n_pool = len(pool["rgb"])
+    own = ii < n_pool
+    if own.all():
+        return pool["aff"][ii]
+    aff = np.empty((len(ii), *pool["aff"].shape[1:]), pool["aff"].dtype)
+    if own.any():
+        aff[own] = pool["aff"][ii[own]]
+    aff[~own] = extra["aff"][ii[~own] - n_pool]
+    return aff
 
 
 # ----------------------------------------------------------------------------
@@ -299,6 +321,21 @@ def teacher_terms(pred, tdisp, with_edge, scales=4, w=None):
         l_e = l_e + avg((r[..., :, 1:] - r[..., :, :-1]).abs()) \
                   + avg((r[..., 1:, :] - r[..., :-1, :]).abs())
     return l_t, l_e / scales
+
+
+def flip_affinity(aff, flip):
+    """Region affinity of the horizontally flipped image, for the images in `flip` (a bool mask)."""
+    grid = aff.unflatten(2, fz.NODES).unflatten(1, fz.NODES)        # (B, rows, cols, rows, cols)
+    out = aff.clone()
+    out[flip] = grid[flip].flip(2, 4).flatten(3).flatten(1, 2)
+    return out
+
+
+def feature_term(feat, taff, w=None):
+    """Feature distillation: mean squared difference between the region affinities of the student's
+    decoder features and of the teacher (Liu et al., CVPR 2019). w: optional weight per image."""
+    per_image = (fz.region_affinity(feat) - taff).pow(2).flatten(1).mean(1)
+    return per_image.mean() if w is None else (per_image * w).mean()
 
 
 def val_silog(preds, gts, lam=0.85):
@@ -356,7 +393,8 @@ def run_signature(recipe, n_lab, seed, n_pool, args):
 
 OPTIONAL_DEFAULTS = {"teacher_decay": 0.0, "label_subset": 0, "aug": False,
                      "weight_decay": 1e-4, "dropout": 0.0, "pool_gt": False, "lambda_t_lab": 1.0,
-                     "teacher_floor": 0.0, "ema": 0.0, "enc_lr": 1.0, "strong_aug": False}
+                     "teacher_floor": 0.0, "ema": 0.0, "enc_lr": 1.0, "strong_aug": False,
+                     "lambda_f": 0.0}
 
 
 def augment(x, d, t, gen, max_scale=1.25):
@@ -501,8 +539,9 @@ def train_run(recipe, n_lab, seed, pool, val, args, device, extra=None):
     evaluated = ema if ema is not None else model
     rgb, depth, disp = pool["rgb"], pool["depth"], pool["disp"]   # numpy, maybe memory-mapped
     lab = labeled_indices(n_lab, n_pool, args.label_subset)
+    use_feat = cfg["teacher"] and args.lambda_f > 0
 
-    best, best_state, hist, logs = None, None, [], {"gt": [], "teacher": [], "edge": []}
+    best, best_state, hist, logs = None, None, [], {"gt": [], "teacher": [], "edge": [], "feat": []}
     start, spent = 1, 0.0
     if ckpt is not None and ckpt.exists():
         c = torch.load(ckpt, weights_only=False, map_location="cpu")
@@ -546,6 +585,9 @@ def train_run(recipe, n_lab, seed, pool, val, args, device, extra=None):
         d, t = torch.from_numpy(b_depth), torch.from_numpy(b_disp).float()
         flip = torch.rand(bs, generator=gen) < 0.5
         x[flip], d[flip], t[flip] = x[flip].flip(-1), d[flip].flip(-1), t[flip].flip(-1)
+        if use_feat:
+            t_aff = torch.from_numpy(gather_affinity(pool, extra, ii)).float().div(127)
+            t_aff = flip_affinity(t_aff, flip).to(device)
         if args.pool_gt:                               # pool images that are labeled count as labeled
             is_lab = torch.isin(idx, lab)
         x, d, t, is_lab = x.to(device), d.to(device), t.to(device), is_lab.to(device)
@@ -554,7 +596,7 @@ def train_run(recipe, n_lab, seed, pool, val, args, device, extra=None):
         if args.strong_aug:
             x = strong_perturb(x, ~is_lab, gen)
 
-        pred = model(x)
+        pred, feat = model(x, features=True)
         mask = (d > MIN_D) & (d < MAX_D) & is_lab.view(-1, 1, 1)
         l_gt = fz.silog_loss(pred, d, mask)
         loss = l_gt
@@ -570,6 +612,10 @@ def train_run(recipe, n_lab, seed, pool, val, args, device, extra=None):
             if cfg["edge"]:
                 loss = loss + ramp * args.lambda_e * l_e
                 logs["edge"].append(l_e.item())
+            if use_feat:
+                l_f = feature_term(feat, t_aff, w=w)
+                loss = loss + ramp * args.lambda_f * l_f
+                logs["feat"].append(l_f.item())
         opt.zero_grad(set_to_none=True)
         loss.backward()
         if args.clip > 0:
@@ -659,6 +705,9 @@ def main():
     ap.add_argument("--lr", type=float, default=5e-4)
     ap.add_argument("--lambda-t", type=float, default=1.0)
     ap.add_argument("--lambda-e", type=float, default=0.5)
+    ap.add_argument("--lambda-f", type=float, default=0.0,
+                    help="feature distillation weight: match how similar the image regions are to each "
+                         "other in the teacher's encoder (0 = off; not with --aug)")
     ap.add_argument("--ramp", type=float, default=0.3,
                     help="fraction of steps over which the teacher weight grows from 0 (0 = off)")
     ap.add_argument("--clip", type=float, default=1.0, help="gradient-norm clipping (0 = off)")
@@ -715,6 +764,9 @@ def main():
         if r not in RECIPES:
             raise SystemExit(f"unknown recipe {r!r}; choose from {list(RECIPES)}")
     seeds = [int(s) for s in args.seeds.split(",")]
+    if args.lambda_f > 0 and args.aug:
+        raise SystemExit("--lambda-f cannot be used with --aug: the cached teacher affinity is of the whole "
+                         "image, not of the zoomed-in crop (--strong-aug only changes colors and works)")
 
     device = fz.pick_device(args.device)
     out = Path(args.out)
