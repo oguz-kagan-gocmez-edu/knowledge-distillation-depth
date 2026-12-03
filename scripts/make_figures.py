@@ -4,6 +4,7 @@ Figures for the report, built only from the report.json files in results/ (no tr
 
   val_curves      validation AbsRel during training, one panel per label budget
   epochs          validation AbsRel against passes over the labeled images (63k-step runs)
+  hyperparams     validation AbsRel at 1% labels against the teacher weight, edge weight and learning rate
   test_budget     test AbsRel against the label budget
   test_checks_1   test AbsRel at 1% labels, E1 and E4 under each check
   test_errors     where the teacher helps: scale-aligned AbsRel by budget, AbsRel by distance at 1%
@@ -143,6 +144,45 @@ def epochs(out):
     save(fig, out, "epochs")
 
 
+def hyperparams(out):
+    """1% labels, seed 0, one setting changed at a time. The default values are in fix_1_short."""
+    def point(folder, key):
+        run = json.loads((RESULTS / folder / "report.json").read_text())["results"][key]["runs"][0]
+        return run["best"]["AbsRel"], run["history"][-1]["AbsRel"]
+
+    e1, e4, e3 = "462/gt", "462/semi_edge", "462/semi"
+    base = "fix_1_short"
+    panels = [
+        ("teacher weight $\\lambda_t$", ["0.25", "0.5", "1", "2"], 2,
+         {"E4": [("hp_lt_025", e4), ("hp_lt_05", e4), (base, e4), ("hp_lt_2", e4)]}),
+        ("edge weight $\\lambda_e$", ["0 (E3)", "0.5", "1"], 1,
+         {"E4": [("ablation_1_5", e3), (base, e4), ("hp_le_1", e4)]}),
+        ("peak learning rate", ["2e-4", "5e-4", "1e-3"], 1,
+         {"E1": [("hp_lr_2e4", e1), (base, e1), ("hp_lr_1e3", e1)],
+          "E4": [("hp_lr_2e4", e4), (base, e4), ("hp_lr_1e3", e4)]}),
+    ]
+    fig, axes = plt.subplots(1, 3, figsize=(7.5, 2.7), sharey=True)
+    for ax, (name, ticks, default, series) in zip(axes, panels):
+        x = np.arange(len(ticks))
+        for s, parts in series.items():
+            spec = SERIES[s]
+            best, final = np.array([point(*p) for p in parts]).T
+            ax.plot(x, best, color=spec["color"], marker=spec["marker"], label=f"{spec['label']}, best")
+            ax.plot(x, final, color=spec["color"], marker=spec["marker"], ls=":", mfc="white",
+                    label=f"{spec['label']}, final")
+        if "E1" not in series:
+            ax.axhline(point(base, e1)[0], color=SERIES["E1"]["color"], lw=1, ls="--")
+        ax.set_xticks(x, [f"{t}\n(default)" if i == default else t for i, t in enumerate(ticks)])
+        ax.set_xlim(-0.3, len(ticks) - 0.7)
+        ax.set_xlabel(name)
+    axes[0].set_ylabel("validation AbsRel ↓")
+    axes[0].text(3.2, point(base, e1)[0] + 0.001, "E1, default", ha="right", fontsize=7.5, color=INK2)
+    handles, labels = axes[2].get_legend_handles_labels()
+    fig.tight_layout(rect=(0, 0, 1, 0.92))
+    fig.legend(handles, labels, loc="upper center", ncol=4, frameon=False)
+    save(fig, out, "hyperparams")
+
+
 def test_runs():
     runs = []
     for name in ("test_final", "test_seeds"):
@@ -263,6 +303,7 @@ def main():
     print("Figures:")
     val_curves(out)
     epochs(out)
+    hyperparams(out)
     test_budget(out, runs)
     test_checks_1(out, runs)
     test_errors(out, runs)
