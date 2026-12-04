@@ -5,7 +5,7 @@ Each folder has `report.json` (full config and metrics), `examples.png` and, for
 
 - **Teacher:** Depth Anything V2 Small (24.8M parameters) in every run except `teacher_base_1_5`
   and `teacher_large_1_5` (Base 97.5M and Large 335M).
-- **Students:** tiny (~1M), small (3.15M, the default), base (~4M) and b3 (11.3M).
+- **Students:** tiny (~1M), small (3.15M, the default), base (~4M), b3 (11.3M) and v2s (20.7M).
 - **Recipes:** E1 `gt` (labels only), E2 `gt_t` (+ teacher on labeled images), E3 `semi`
   (+ teacher on all images), E4 `semi_edge` (E3 + edge loss).
 - **Metrics:** validation for every run. The 654 test images were evaluated once, after the
@@ -237,14 +237,54 @@ small 3.15M student)
 - The b3 student is 6% better than the small one with all labels (0.144 vs 0.153; RMSE 0.574 vs
   0.595, δ1 0.802 vs 0.781). One seed, but the gap is larger than the ~2.6% between two nearly
   equal runs at this budget (see `gtmask_decay`). So student size does limit the result once labels
-  are plentiful, at 3.6× the parameters and 2× the GPU latency. Whether this carries over to
-  1% and 5% labels with a teacher is not tested yet.
+  are plentiful, at 3.6× the parameters and 2× the GPU latency. The
+  next section has b3 at 1% and 5% labels with a teacher, and the larger v2s student.
 - With the base student too, 25% labels and the teacher match 100% labels without it
   (0.152 vs 0.153).
-- No change closes the gap to the teacher reference (~0.11). A larger teacher does not help; a
-  clearly larger student (b3) does, but only part of the way.
+- No change closes the gap to the teacher reference (~0.11). A larger teacher does not help;
+  clearly larger students (b3, v2s) do, but only part of the way.
 - Licenses: Depth Anything V2 Base and Large are CC-BY-NC-4.0 (Small is Apache-2.0), so students
   trained from them are for non-commercial use only.
+
+### Larger students with a teacher: b3 and v2s (validation only)
+
+Run after the test set with the settings of the small student; only `--student` changes. b3 is
+EfficientNet-B3 (11.28M, 16.7 ms) and v2s is EfficientNetV2-S (20.70M, 20.7 ms), both with the same
+decoder; the Small teacher has 24.8M parameters and needs 45.1 ms. "Best recipe" is E4 + decay + GT
+mask + strong aug, the best setting of the small student at 5% (`strongaug_decay_5`). Cells show best
+(final) AbsRel. The small student has 3 seeds at 1% and 5% and one at 100%; b3 and v2s have **one
+seed** everywhere.
+
+| Labeled | Recipe | Small (3.15M) | b3 (11.28M) | v2s (20.70M) | Folders (b3, v2s) |
+|---|---|---|---|---|---|
+| 1% | E1 | 0.199 (0.200) | 0.183 (0.189) | – | `b3_e1_1_5` |
+| 1% | E4 | 0.176 (0.181) | 0.165 (0.169) | **0.161** (0.176) | `b3_e4_1_5_tsmall`, `v2s_e4_1_5_tsmall` |
+| 5% | E1 | 0.166 (0.166) | 0.154 (0.155) | – | `b3_e1_1_5` |
+| 5% | E4 | 0.170 (0.172) | 0.160 (0.173) | 0.151 (0.161) | `b3_e4_1_5_tsmall`, `v2s_e4_1_5_tsmall` |
+| 5% | Best recipe | 0.159 (0.161) | **0.147** (0.147) | – | `b3_best_5` |
+| 100% | E1 | 0.153 (0.153) | 0.144 (0.145) | **0.136** (0.137) | `b3_e1_100`, `v2s_e1_100` |
+
+Change from E1 at the same budget (best AbsRel):
+
+| Labeled | Recipe | Small | b3 |
+|---|---|---|---|
+| 1% | E4 | −11% | −10% |
+| 5% | E4 | +2.5% | +4% |
+| 5% | Best recipe | −4% | −5% |
+
+- **The effect of the teacher is the same for b3 as for the small student.** It helps at 1%, plain E4
+  hurts slightly at 5%, and the best recipe turns that into a gain. The gain does not shrink with a
+  student 3.6× larger.
+- **b3 with 5% labels and the best recipe gets 0.147**, below the small student with all labels
+  (0.153) and close to b3 with all labels (0.144; two nearly equal runs can differ by ~2.6%). Its best
+  step is the last one. One seed so far.
+- **v2s is the best student with all labels** (0.136, RMSE 0.540, δ1 0.827): 6% below b3 and 11% below
+  the small student. It is close to the Small teacher in parameters, but needs less than half of its
+  time per image.
+- **Plain E4 is less stable with the larger students.** The last step is clearly worse than the best one
+  for b3 at 5% (0.173 vs 0.160) and for v2s at both budgets (0.176 vs 0.161, 0.161 vs 0.151), so
+  v2s cannot be called better than b3 at 1%.
+- The v2s rows without E1 cannot show what the teacher adds to v2s; those runs are planned.
 
 ### Fighting overfitting: EMA, strong augmentation, extra images, teacher decay at 1% (validation only)
 
@@ -330,6 +370,31 @@ differences of about 0.003 or less are noise.
 - **The gain from the teacher does not depend on the learning rate**: −10% to −13% at all three.
 - The defaults are at or within noise of the best value in every sweep. They stay as they are; the
   test-set results were not chosen with these runs.
+
+### `feat5_1_5`, `feat20_1_5`, `feat20_5_seeds`: feature distillation (E4, small student, validation only)
+
+E4 plus a loss on the similarity of image regions (12×16 regions, last layer of the teacher's encoder
+against the student's decoder at stride 16; `--lambda-f`), after the pairwise distillation of Liu et
+al. (CVPR 2019). Why these choices were made is in
+[`docs/official_runs.md`](../docs/official_runs.md).
+
+| Labeled | λ_f | Seeds | AbsRel best | AbsRel final | RMSE | δ1 | Folder |
+|---|---|---|---|---|---|---|---|
+| 1% | 0 (E4) | 3 | 0.176 ± 0.001 | 0.181 | 0.705 | 0.725 | `fix_1_short` |
+| 1% | 5 | 1 | 0.175 | 0.180 | 0.702 | 0.720 | `feat5_1_5` |
+| 1% | 20 | 1 | 0.177 | 0.181 | 0.703 | 0.719 | `feat20_1_5` |
+| 5% | 0 (E4) | 3 | 0.170 ± 0.001 | 0.172 | 0.675 | 0.736 | `main_5_short` |
+| 5% | 5 | 1 | 0.169 | 0.172 | 0.664 | 0.749 | `feat5_1_5` |
+| 5% | 20 | 3 | **0.166 ± 0.001** | 0.168 | 0.673 | 0.744 | `feat20_1_5`, `feat20_5_seeds` |
+
+- **At 1% it changes nothing** (0.175 and 0.177 against 0.176 ± 0.001).
+- **At 5%, λ_f 20 gives a small gain of 2.5%** (0.170 → 0.166). It is lower than E4 for each of the
+  three seeds (0.165/0.166/0.167 against 0.168/0.170/0.172).
+- **It does not change the conclusion at 5%.** E1 without any teacher also gets 0.166, and the decay,
+  GT mask and strong aug recipe gets 0.159. How the teacher's output is used matters more than adding
+  its features. Feature distillation was not combined with that recipe.
+- The feature loss falls from 0.038 to 0.005 (λ_f 20), so the student does learn the teacher's region
+  similarities; that just adds little to what it learns from the output.
 
 ### `gtmask_decay`: teacher only on unlabeled images (E4 + decay, seed 0)
 
@@ -593,6 +658,19 @@ its step for each seed); **final** = the last step. δ1–δ3: share of pixels w
 | `hp_lr_1e3` | 1% (462) | E1 gt, lr 1e-3 | small | 24k | 1 | 0.198 | 0.710 | 0.685 | 0.914 | 0.975 | 0.082 | 15k | 0.198 | 0.713 | 0.686 |
 | `hp_lr_1e3` | 1% (462) | E4 semi_edge, lr 1e-3 | small | 24k | 1 | 0.175 | 0.711 | 0.720 | 0.916 | 0.972 | 0.079 | 18k | 0.176 | 0.706 | 0.720 |
 | `hp_le_1` | 1% (462) | E4 semi_edge, λ_e 1 | small | 24k | 1 | 0.179 | 0.690 | 0.725 | 0.924 | 0.973 | 0.078 | 12k | 0.181 | 0.707 | 0.713 |
+| `v2s_e1_100` | 100% (46,248) | E1 gt | v2s | 24k | 1 | 0.136 | 0.540 | 0.827 | 0.962 | 0.991 | 0.058 | 21k | 0.137 | 0.545 | 0.822 |
+| `b3_e1_1_5` | 1% (462) | E1 gt | b3 | 24k | 1 | 0.183 | 0.682 | 0.707 | 0.930 | 0.981 | 0.078 | 12k | 0.189 | 0.665 | 0.715 |
+| `b3_e1_1_5` | 5% (2,312) | E1 gt | b3 | 24k | 1 | 0.154 | 0.590 | 0.777 | 0.951 | 0.988 | 0.066 | 18k | 0.155 | 0.594 | 0.773 |
+| `b3_e4_1_5_tsmall` | 1% (462) | E4 semi_edge | b3 | 24k | 1 | 0.165 | 0.666 | 0.754 | 0.935 | 0.976 | 0.073 | 21k | 0.169 | 0.653 | 0.753 |
+| `b3_e4_1_5_tsmall` | 5% (2,312) | E4 semi_edge | b3 | 24k | 1 | 0.160 | 0.650 | 0.769 | 0.939 | 0.977 | 0.071 | 21k | 0.173 | 0.639 | 0.764 |
+| `v2s_e4_1_5_tsmall` | 1% (462) | E4 semi_edge | v2s | 24k | 1 | 0.161 | 0.676 | 0.753 | 0.929 | 0.975 | 0.074 | 21k | 0.176 | 0.683 | 0.751 |
+| `v2s_e4_1_5_tsmall` | 5% (2,312) | E4 semi_edge | v2s | 24k | 1 | 0.151 | 0.635 | 0.781 | 0.943 | 0.979 | 0.068 | 21k | 0.161 | 0.614 | 0.793 |
+| `b3_best_5` | 5% (2,312) | E4 semi_edge + decay + GT mask + strong aug | b3 | 24k | 1 | 0.147 | 0.570 | 0.802 | 0.957 | 0.988 | 0.063 | 24k | 0.147 | 0.570 | 0.802 |
+| `feat5_1_5` | 1% (462) | E4 semi_edge + features, λ_f 5 | small | 24k | 1 | 0.175 | 0.702 | 0.720 | 0.919 | 0.971 | 0.079 | 21k | 0.180 | 0.695 | 0.718 |
+| `feat5_1_5` | 5% (2,312) | E4 semi_edge + features, λ_f 5 | small | 24k | 1 | 0.169 | 0.664 | 0.749 | 0.934 | 0.977 | 0.074 | 15k | 0.172 | 0.666 | 0.737 |
+| `feat20_1_5` | 1% (462) | E4 semi_edge + features, λ_f 20 | small | 24k | 1 | 0.177 | 0.703 | 0.719 | 0.922 | 0.974 | 0.079 | 21k | 0.181 | 0.699 | 0.716 |
+| `feat20_1_5` | 5% (2,312) | E4 semi_edge + features, λ_f 20 | small | 24k | 1 | 0.165 | 0.671 | 0.743 | 0.932 | 0.976 | 0.074 | 21k | 0.169 | 0.660 | 0.743 |
+| `feat20_5_seeds` | 5% (2,312) | E4 semi_edge + features, λ_f 20 | small | 24k | 2 (seeds 1, 2) | 0.166 | 0.674 | 0.744 | 0.932 | 0.975 | 0.074 | 21k | 0.168 | 0.662 | 0.748 |
 
 ---
 
