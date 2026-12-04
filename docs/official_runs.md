@@ -51,13 +51,18 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `strongaug_decay_5` | `gtmask_decay` at 5% with `--strong-aug`, seeds 0, 1, 2; validation only | 24k | 3 | 2.5 | done: 0.159±0.001 (about −2% vs `gtmask_decay`) |
 | `places_1_5` | E4 at 1% and 5% with ~16K extra unlabeled indoor images from Places365 (`--extra-pool`, made by `scripts/prepare_places.py`); validation only | 24k | 2 | 1.5 (+ teacher pass on the extra images) | done: 0.177 at 1% (same), 0.164 at 5% (better) |
 | `places_decay_5` | `strongaug_decay_5` with the Places365 images of `places_1_5` (`--extra-pool`), seeds 0, 1, 2; validation only | 24k | 3 | 2.5 | done: 0.159 ± 0.001 (same as `strongaug_decay_5`) |
-| `b3_e1_100`, `v2s_e1_100` | E1 at 100% with the b3 (EfficientNet-B3, 11.3M) and v2s (EfficientNetV2-S, 20.7M) students: the students' own ceiling; validation only | 24k | 2 | 1.5–2 | `b3_e1_100` done (0.144, small student 0.153); `v2s_e1_100` to run |
-| `b3_e4_1_5_tsmall`, `v2s_e4_1_5_tsmall` | E4 at 1% and 5% with the b3 and v2s students, Small teacher; validation only | 24k | 4 | 3–4 | to run |
-| `b3_e4_1_5_tbase`, `v2s_e4_1_5_tbase` | as above with Depth Anything V2 Base (97.5M) as the teacher; validation only | 24k | 4 | 3–4 | to run |
+| `b3_e1_100`, `v2s_e1_100` | E1 at 100% with the b3 (EfficientNet-B3, 11.3M) and v2s (EfficientNetV2-S, 20.7M) students: the students' own ceiling; validation only | 24k | 2 | 1.5–2 | done: 0.144 and 0.136 (small student 0.153) |
+| `b3_e4_1_5_tsmall`, `v2s_e4_1_5_tsmall` | E4 at 1% and 5% with the b3 and v2s students, Small teacher; validation only | 24k | 4 | 3–4 | done: b3 0.165 and 0.160, v2s 0.161 and 0.151 (small student 0.176, 0.170) |
+| `b3_e4_1_5_tbase`, `v2s_e4_1_5_tbase` | as above with Depth Anything V2 Base (97.5M) as the teacher; validation only | 24k | 4 | 3–4 | dropped (see the outcome below) |
+| `b3_e1_1_5` | E1 at 1% and 5% with the b3 student, the baseline for its E4 runs; validation only | 24k | 2 | 1–1.5 | done: 0.183 and 0.154 |
+| `b3_best_5` | `strongaug_decay_5` with the b3 student, seed 0; validation only | 24k | 1 | 0.7 | done: 0.147 (small student 0.159) |
+| `b3_best_5_seeds`, `b3_e1_5_seeds` | `b3_best_5` and E1 at 5% with b3, seeds 1 and 2; validation only | 24k | 4 | 2.5 | to run |
+| `v2s_best_5`, `v2s_e1_1_5` | the best 5% recipe, and E1 at 1% and 5%, with the v2s student; validation only | 24k | 3 | 2.5 | to run |
 | `hp_lt_025`, `hp_lt_05`, `hp_lt_2` | E4 at 1% with teacher weight λ_t 0.25, 0.5 and 2 instead of 1; validation only | 24k | 3 | 1–1.5 | done: 0.195, 0.185, 0.180 (λ_t 1: 0.177) |
 | `hp_lr_2e4`, `hp_lr_1e3` | E1 and E4 at 1% with peak learning rate 2e-4 and 1e-3 instead of 5e-4; validation only | 24k | 4 | 1.5–2 | done: E1 0.207 and 0.198, E4 0.181 and 0.175 (5e-4: 0.198, 0.177) |
 | `hp_le_1` | E4 at 1% with edge weight λ_e 1 instead of 0.5; validation only | 24k | 1 | 0.5 | done: 0.179 (λ_e 0.5: 0.177) |
-| `feat5_1_5`, `feat20_1_5` | E4 at 1% and 5% with feature distillation (`--lambda-f` 5 and 20); validation only | 24k | 4 | 2–3 (+ one teacher pass) | to run |
+| `feat5_1_5`, `feat20_1_5` | E4 at 1% and 5% with feature distillation (`--lambda-f` 5 and 20); validation only | 24k | 4 | 2–3 (+ one teacher pass) | done: 0.175 and 0.177 at 1%, 0.169 and 0.165 at 5% (E4: 0.176, 0.170) |
+| `feat20_5_seeds` | `feat20_1_5` at 5% with seeds 1 and 2; validation only | 24k | 2 | 1 | done: 0.166 ± 0.001 over seeds 0–2 |
 | `reg_1_aug` | E1 vs E4 at 1% with `--aug` (random zoom-in crop with depth divided by the zoom, color jitter) | 24k | 2 | 1 | done |
 | `reg_1_wd` | E1 vs E4 at 1% with weight decay 0.01 instead of 1e-4 | 24k | 2 | 1 | done |
 | `reg_1_drop` | E1 vs E4 at 1% with channel dropout 0.2 before the decoder head | 24k | 2 | 1 | done |
@@ -224,7 +229,17 @@ validation only.
 
 **Outcome of `b3_e1_100`:** 0.144, 6% below the small and the base student (0.153), so it passes the
 bar set above (about 0.145) and student size does limit the result when labels are plentiful. The b3
-E4 runs are worth doing; `v2s_e1_100` is still to come.
+E4 runs are worth doing.
+
+**Outcome of the larger students so far:** `v2s_e1_100` gets 0.136, clearly below b3, so its E4 runs were
+done too. With E4, b3 gets 0.165 at 1% and 0.160 at 5%, and v2s 0.161 and 0.151 (one seed each). Two
+runs were added that the first plan missed. `b3_e1_1_5` is the baseline without a teacher, since
+otherwise the gain of the teacher cannot be separated from the gain of the larger student: the teacher
+gives b3 −10% at 1% and +4% at 5%, the same pattern as for the small student. `b3_best_5` uses the best
+5% recipe and gets 0.147, below the small student with all labels. The last group
+(`RUN_NAME = "larger_final"`) repeats the two b3 runs at 5% with seeds 1 and 2 and fills the missing
+v2s cells. The Base-teacher runs (`*_tbase`) are dropped: the Base teacher did not help the small
+student, its license keeps the models out of the release, and the seeds matter more.
 
 Names of these runs: `<student>_<recipe>_<labels>_<teacher>`, e.g. `v2s_e4_1_5_tbase` is the v2s
 student with E4 at 1% and 5% labels and the Base teacher; `e1` runs have no teacher. The student
@@ -269,3 +284,7 @@ seeds 1 and 2. The feature weight follows the same ramp as the other teacher ter
 makes one more teacher pass over the pool and adds about 1.7 GB to the teacher cache on Drive.
 `--lambda-f` cannot be combined with `--aug`, because the cached similarities are of the whole image.
 `RUN_NAME = "feat_1_5"` in the notebook runs both presets.
+
+**Outcome of the `feat*` runs:** no change at 1%. At 5%, λ_f 20 was better by enough to check it with
+seeds 1 and 2 (`feat20_5_seeds`): 0.166 ± 0.001 over three seeds against 0.170 ± 0.001 for E4, lower for
+each seed. The gain is real but small; E1 also gets 0.166 and `strongaug_decay_5` gets 0.159.
