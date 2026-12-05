@@ -15,14 +15,14 @@ metrics:
   - rmse
 ---
 
-# Small depth students distilled from Depth Anything V2 with few labels
+# Compact depth students distilled from Depth Anything V2 with few labels
 
 Networks for **metric** monocular depth on indoor scenes, trained on NYU Depth V2 with few real
 depth labels and Depth Anything V2 Small as the teacher on the unlabeled images. Three small
 students (3.15M parameters) were evaluated on the test set; three larger ones (11.3M and 20.7M),
-added later, only on validation (see [Larger students](#larger-students-validation-only)). They come from a CS466 Deep Learning term project
-(Özyeğin University, Fall 2026); code, logs and the report are in the
-[project repository](https://github.com/oguz-kagan-gocmez-edu/knowledge-distillation-depth).
+added later, only on validation (see [Larger students](#larger-students-validation-only)). They
+come from a CS466 Deep Learning term project (Özyeğin University, Fall 2026); code, logs and the
+report are in the [project repository](https://github.com/oguz-kagan-gocmez-edu/knowledge-distillation-depth).
 
 | Variant | Real depth labels | Recipe | Test AbsRel ↓ | Test RMSE ↓ | Test δ1 ↑ | Same student, labels only |
 |---|---|---|---|---|---|---|
@@ -50,7 +50,7 @@ with the test table above.
 | Variant | Student | Real depth labels | Recipe | Val AbsRel ↓ | Val RMSE ↓ | Val δ1 ↑ | Same student, labels only |
 |---|---|---|---|---|---|---|---|
 | `b3-5pct` | EfficientNet-B3, 11.28M | 5% (2,312) | as `small-5pct` + strong perturbation | 0.147 | 0.570 | 0.802 | 0.152 (3 seeds) |
-| `v2s-5pct` | EfficientNetV2-S, 20.70M | 5% (2,312) | as `b3-5pct` | 0.142 | 0.568 | 0.806 | 0.145 |
+| `v2s-5pct` | EfficientNetV2-S, 20.70M | 5% (2,312) | as `b3-5pct` | 0.142 | 0.568 | 0.806 | 0.145 (1 seed) |
 | `v2s-100pct` | EfficientNetV2-S, 20.70M | 100% (46,248) | labels only, no teacher | 0.136 | 0.540 | 0.827 | – |
 
 On the same validation set the small student gets 0.159 with 5% labels and 0.153 with all labels,
@@ -58,6 +58,17 @@ so `v2s-5pct` is better than the small student trained on all labels. With three
 `b3-5pct` recipe gives 0.149 ± 0.002; seed 0, shared here, is the best of the three. "Strong
 perturbation" means color changes and blur on the student's input for the unlabeled images, while
 the teacher's target comes from the clean image.
+
+## Which variant
+
+| Variant | Use it when |
+|---|---|
+| `small-1pct`, `small-5pct`, `small-25pct` | speed matters most (8.5 ms); tested results |
+| `b3-5pct` | a middle ground (16.7 ms) |
+| `v2s-5pct` | best accuracy with a teacher and few labels (20.7 ms) |
+| `v2s-100pct` | best accuracy overall (20.7 ms); trained on all labels, no teacher |
+
+All six have the same interface; only the name passed to `load_student` changes.
 
 ## Use
 
@@ -73,7 +84,7 @@ spec = importlib.util.spec_from_file_location("modeling", path)
 modeling = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(modeling)
 
-model = modeling.load_student("small-1pct", repo_id=REPO)
+model = modeling.load_student("small-1pct", repo_id=REPO)   # or "v2s-5pct", "b3-5pct", ...
 
 from PIL import Image
 depth = modeling.predict(model, Image.open("room.jpg"))   # HxW numpy array, meters
