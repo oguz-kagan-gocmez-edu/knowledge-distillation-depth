@@ -35,7 +35,7 @@
 \noindent
 Monocular depth estimation needs dense depth labels, which are expensive to collect, and the most
 accurate models are too large for small devices. I study whether a small student network
-(1--11M parameters) can learn metric depth from a few labeled images plus a large foundation
+(1--21M parameters) can learn metric depth from a few labeled images plus a large foundation
 model, Depth Anything V2 Small (24.8M parameters), that gives relative depth on every image.
 The student is trained with a scale-invariant loss on the labeled images and a
 scale-and-shift-invariant loss against the teacher on all images. On NYU Depth V2 I vary the
@@ -46,7 +46,8 @@ subsets, other student sizes, every learning rate I tried and together with the 
 weight of the teacher loss is the hyperparameter that matters most. The gain shrinks as labels are
 added: with a constant teacher weight the student becomes worse than the label-only baseline from
 25\% labels on. Fading the teacher out over the second half of training and keeping it off the
-labeled images removes this harm and keeps a small gain at 5\% ($-5$\%) and 25\% ($-2$\%). An error
+labeled images removes this harm and keeps a small gain at 5\% ($-5$\%) and 25\% ($-2$\%).
+On validation, larger students (11M and 21M) also gain from the teacher, but less. An error
 analysis shows that the teacher mainly improves the shape of the depth map, while the metric
 scale still comes from the labels. The final student is 8$\times$ smaller and 5$\times$ faster
 than the teacher (8.5\,ms on a laptop GPU) and with all labels reaches an AbsRel of 0.150 and
@@ -86,6 +87,9 @@ models on the standard test set only once, at the end. My main findings are:
   \item Among the hyperparameters the teacher weight matters most: at 1\% labels, a quarter of the
         default weight loses almost the whole gain, while the edge weight and the learning rate change
         little around their defaults.
+  \item Larger students gain less from the teacher (on validation, $-8\%$ instead of $-11\%$ at
+        1\% for a 21M student), but a 21M student with 5\% labels and the teacher beats the
+        3.15M student trained on all labels.
   \item The 3.15M student needs 144$\times$ fewer FLOPs than the teacher and runs in 8.5\,ms.
 \end{itemize}
 All code, run logs and results are public.\footnote{\url{https://github.com/oguz-kagan-gocmez-edu/knowledge-distillation-depth}}
@@ -170,7 +174,7 @@ written for this project in PyTorch~\cite{paszke2019}. The encoder is an ImageNe
 backbone from torchvision~\cite{paszke2019}. The decoder takes the encoder features at strides 32,
 16, 8, 4 and 2: a $1\times1$ bottleneck, then four steps of bilinear upsampling, concatenation with
 the skip feature and a depthwise-separable convolution block, and finally a small head. A sigmoid
-maps the output to $[0.001, 10]$ meters. Four sizes are used, the largest only in
+maps the output to $[0.001, 10]$ meters. Five sizes are used, the two largest only in
 Section~\ref{sec:larger}:
 
 \begin{center}\small
@@ -182,6 +186,7 @@ tiny  & MobileNetV3-Small~\cite{howard2019} & 16 & 0.98M \\
 small (default) & MobileNetV3-Large~\cite{howard2019} & 32 & 3.15M \\
 base  & EfficientNet-B0~\cite{tan2019} & 32 & 4.23M \\
 b3    & EfficientNet-B3~\cite{tan2019} & 32 & 11.28M \\
+v2s   & EfficientNetV2-S~\cite{tan2021} & 32 & 20.70M \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -263,9 +268,8 @@ scaling. Validation numbers are computed at $256\times192$ without the crop.
 
 \paragraph{Alternatives I considered.} I did not fine-tune the teacher to metric depth, because
 that would need the same labels the student lacks, and its outputs would then share the student's
-errors. I also did not use feature distillation: the teacher (a ViT) and the student (a CNN) have
-very different features, and storing teacher features for 46k images would cost far more than
-the 5\,GB of depth maps. Matching outputs keeps the teacher a black box that can be swapped.
+errors. For the main runs I matched only the outputs, which keeps the teacher a black box that can
+be swapped; a feature loss was tried later on validation (Section~\ref{sec:overfit}).
 
 %--------------------------------------------------------------------
 \section{Experiments}
@@ -550,6 +554,18 @@ perturbation and the extra images each lower the error of E4 by 2--4\%. On top o
 strong perturbation gives 0.159 against 0.161, which is within the seed spread, and the extra images
 add nothing to it. A ten times lower encoder learning rate makes the student underfit.
 
+\paragraph{Feature distillation.} Finally I added a loss on the teacher's features, after the
+pairwise distillation of Liu et al.~\cite{liu2019}. The teacher (a ViT) and the student (a CNN) have
+features of different size, so I compare how similar the regions of an image are to each other: both
+feature maps (the last layer of the teacher's encoder, the student's decoder at stride 16) are pooled to
+$12\times16$ regions, the image's mean feature is subtracted, and the cosine similarity of every pair
+of regions gives a $192\times192$ matrix. The loss is the mean squared difference of the two matrices,
+weighted by $\lambda_f$ and ramped up like the teacher loss. The teacher's matrices are stored as
+8-bit integers (1.7\,GB for the pool). At 1\% it changes nothing (0.175 with $\lambda_f=5$, 0.177
+with 20). At 5\% $\lambda_f=20$ gives $0.166\pm0.001$ over three seeds against $0.170\pm0.001$
+for E4, lower for every seed, but this only reaches E1 (0.166) and stays above the best 5\% recipe
+(0.159). The structure of the teacher's features thus adds little beyond its depth maps.
+
 \subsection{Larger teacher and larger student}
 \label{sec:larger}
 
@@ -560,15 +576,44 @@ within seed noise. This holds although the Base teacher is itself better than Sm
 reference 0.106 vs.\ 0.110). The aligned reference of the Large teacher is worse (0.121); I did not
 investigate why. A 13$\times$ larger teacher thus does not help this student.
 
-For the student the picture depends on how much larger it is. The base student (EfficientNet-B0,
-4.23M) gets 0.152 at 25\% with decay and GT mask, against $0.155\pm0.001$ for the small student, and
-0.153 at 100\% with E1, the same as the small student. The b3 student (EfficientNet-B3, 11.28M)
-trained on all labels without a teacher gets 0.144 (RMSE 0.574, $\delta_1$ 0.802), 6\% below the
-small student (0.153, 0.595, 0.781). This is one seed, but the gap is clearly larger than the
-$\sim$0.004 between two nearly equal runs at this budget. With plenty of labels the size of the
-student is therefore part of the limit, at the price of 3.6$\times$ more parameters and twice the
-latency (Table~\ref{tab:speed}). I have not yet tested whether the larger student also gains more
-from the teacher when labels are few.
+The base student (EfficientNet-B0, 4.23M) behaves like the small one (0.152 at 25\% with decay and
+GT mask against $0.155\pm0.001$, 0.153 at 100\% with E1). I therefore trained two clearly larger
+students, b3 (EfficientNet-B3, 11.28M) and v2s (EfficientNetV2-S, 20.70M), with the same settings
+(Table~\ref{tab:larger}). With all labels both are clearly better than the small student (0.144 and
+0.136 against 0.153), so with plenty of labels the size of the student is part of the limit.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Labels & Recipe & small (3.15M) & b3 (11.28M) & v2s (20.70M) \\
+\midrule
+1\% & E1 & 0.199 $\pm$ 0.001 & 0.183 & 0.175 \\
+1\% & E4 & 0.176 $\pm$ 0.001 & 0.165 & 0.161 \\
+5\% & E1 & 0.166 $\pm$ 0.001 & 0.152 $\pm$ 0.001 & 0.145 \\
+5\% & E4 & 0.170 $\pm$ 0.001 & 0.160 & 0.151 \\
+5\% & E4 + decay + GT mask + strong pert. & 0.159 $\pm$ 0.001 & 0.149 $\pm$ 0.002 & \best{0.142} \\
+100\% & E1 & 0.153 & 0.144 & \best{0.136} \\
+\midrule
+\multicolumn{2}{@{}l}{Teacher effect at 1\% (E4 vs.\ E1)} & $-11\%$ & $-10\%$ & $-8\%$ \\
+\multicolumn{2}{@{}l}{Teacher effect at 5\% (best recipe vs.\ E1)} & $-4\%$ & $-2\%$ & $-2\%$ \\
+\bottomrule
+\end{tabular}
+\caption{Larger students on validation (AbsRel $\downarrow$, best checkpoint). $\pm$: three seeds;
+other cells one seed. All runs after the test evaluation.}
+\label{tab:larger}
+\end{table}
+
+The teacher helps all three students in the same pattern: it gives a clear gain at 1\%, plain E4
+is worse than E1 at 5\%, and the best 5\% recipe turns this into a gain. The gain shrinks as the
+student grows, from 11\% to 8\% at 1\% and from 4\% to 2\% at 5\%; for b3 at 5\% the three seeds
+confirm it (0.149 vs.\ 0.152, all seeds below E1), while the v2s cells have one seed. A larger
+student thus needs the teacher less, but it still uses it. With plain E4 the final model of the
+larger students is much worse than the best one (v2s at 1\%: 0.176 vs.\ 0.161, close to the final E1
+model at 0.178), so there the gain depends on choosing the checkpoint on validation; the best recipe
+has no such gap. In absolute terms v2s with 5\% labels and the best recipe (0.142) is better than
+the small and the b3 student trained on all labels, at 6.6$\times$ the parameters and 2.4$\times$
+the latency of the small student (Table~\ref{tab:speed}).
 
 \subsection{Where the teacher helps: shape vs.\ scale}
 
@@ -630,6 +675,7 @@ Student tiny & $256\times192$ & 0.98M & 0.21 & 6.5\,ms \\
 \best{Student small} & $256\times192$ & \best{3.15M} & \best{0.74} & \best{8.5\,ms} \\
 Student base & $256\times192$ & 4.23M & 1.08 & 10.1\,ms \\
 Student b3 & $256\times192$ & 11.28M & 2.95 & 16.7\,ms \\
+Student v2s & $256\times192$ & 20.70M & 6.66 & 20.7\,ms \\
 \bottomrule
 \end{tabular}
 \caption{Size and speed, batch 1, model only, median of 50 passes on an Apple M4 Pro GPU.}
@@ -709,9 +755,9 @@ that keeps the teacher on labeled images when labels are very few and turns it o
 many, instead of choosing one recipe by hand. (2) Better scale: since the scale comes only from the
 labels, a scale estimated from few labels per scene, or the teacher's own metric variant, could
 target the error that the teacher cannot fix. (3) A teacher loss in depth rather than inverse depth,
-or weighted toward far pixels, to remove the loss beyond 6\,m. (4) A larger student with few
-labels: the b3 student is clearly better with all labels, and it may also use more of what the teacher
-knows.
+or weighted toward far pixels, to remove the loss beyond 6\,m. (4) Larger students: on
+validation they still gain from the teacher, though less, and a 21M student with 5\% labels beats the
+small student with all labels; this should be confirmed on the test set with several seeds.
 
 %--------------------------------------------------------------------
 \section*{Code and Acknowledgements}
@@ -815,6 +861,16 @@ In \emph{ICCV}, 2019.
 M.~Tan and Q.~V.~Le.
 EfficientNet: Rethinking model scaling for convolutional neural networks.
 In \emph{ICML}, 2019.
+
+\bibitem{tan2021}
+M.~Tan and Q.~V.~Le.
+EfficientNetV2: Smaller models and faster training.
+In \emph{ICML}, 2021.
+
+\bibitem{liu2019}
+Y.~Liu, K.~Chen, C.~Liu, Z.~Qin, Z.~Luo, and J.~Wang.
+Structured knowledge distillation for semantic segmentation.
+In \emph{CVPR}, 2019.
 
 \bibitem{xie2020}
 Q.~Xie, M.-T.~Luong, E.~Hovy, and Q.~V.~Le.
