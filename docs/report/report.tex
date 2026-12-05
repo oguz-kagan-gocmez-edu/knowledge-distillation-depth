@@ -117,16 +117,26 @@ the best zero-shot relative depth models. Depth Anything itself is trained by di
 large teacher labels unlabeled images and the student learns them under strong perturbations.
 
 \paragraph{Distillation for depth.} Wang et al.~\cite{wang2021kd} distilled a large depth network
-into a mobile one, with all labels available. ZipDepth~\cite{tosi2026zipdepth} recently distilled
-a foundation model into a lightweight zero-shot model using 14.1M images and many GPUs. My work
-looks at the other end: a very small student, one dataset, a single GPU and, most importantly,
-only a few labeled images. I also study a question these works do not ask directly: how the value
-of the teacher changes with the number of labels.
+into a mobile one, with all labels available. Hu et al.~\cite{hu2021kd} distilled a metric ResNet-34
+teacher into a 1.7M MobileNetV2 student on NYU and added unlabeled ScanNet images, again with all
+NYU labels. Distill Any Depth~\cite{he2025distill} and ZipDepth~\cite{tosi2026zipdepth} distill a
+foundation model with scale-and-shift-invariant and gradient losses, as I do, but into
+relative-depth students trained without any real depth (ZipDepth on 14.1M images). My work looks at
+the other end: a very small metric student, one dataset, a single GPU and only a few labeled images.
+To my knowledge, no earlier work measures how much a depth foundation model helps a small metric
+student as the share of labels drops from 100\% to 1\%.
 
 \paragraph{Semi-supervised learning.} Training on labeled images together with targets from a
 teacher on unlabeled images is a form of pseudo-labeling, as in Noisy Student~\cite{xie2020} or
 Mean Teacher~\cite{tarvainen2017}. The difference here is that the teacher is fixed, much larger
-than the student, and its targets are only relative.
+than the student, and its targets are only relative. MaskingDepth~\cite{baek2022masking} varies the
+number of NYU labels for a ViT-B depth model trained with consistency on its own predictions; its
+gain shrinks from 9\% with 10 labeled images to 1\% with all of them. Lanzillotta et
+al.~\cite{lanzillotta2025} show for classification that distillation helps most with little data and
+is overtaken by training on labels as data grows, the sooner the larger the student is relative to
+the teacher. My results show the same pattern for a frozen relative-depth teacher on dense
+regression. Fading the teacher out is close to the teacher annealing of BAM!~\cite{clark2019bam},
+and keeping it off labeled images is the usual semi-supervised design.
 
 %--------------------------------------------------------------------
 \section{Data}
@@ -812,6 +822,16 @@ F.~Tosi, L.~Bartolomei, M.~Poggi, and S.~Mattoccia.
 ZipDepth: Bringing lightweight zero-shot monocular depth anywhere, on any device.
 \emph{arXiv:2607.08771}, 2026.
 
+\bibitem{hu2021kd}
+J.~Hu, C.~Fan, H.~Jiang, X.~Guo, Y.~Gao, X.~Lu, and T.~L.~Lam.
+Boosting light-weight depth estimation via knowledge distillation.
+arXiv:2105.06143, 2021.
+
+\bibitem{he2025distill}
+X.~He, D.~Guo, H.~Li, R.~Li, Y.~Cui, and C.~Zhang.
+Distill Any Depth: Distillation creates a stronger monocular depth estimator.
+arXiv:2502.19204, 2025.
+
 \bibitem{silberman2012}
 N.~Silberman, D.~Hoiem, P.~Kohli, and R.~Fergus.
 Indoor segmentation and support inference from RGBD images.
@@ -882,6 +902,21 @@ A.~Tarvainen and H.~Valpola.
 Mean teachers are better role models: Weight-averaged consistency targets improve semi-supervised
 deep learning results.
 In \emph{NeurIPS}, 2017.
+
+\bibitem{baek2022masking}
+J.~Baek, G.~Kim, S.~Park, H.~An, M.~Poggi, and S.~Kim.
+MaskingDepth: Masked consistency regularization for semi-supervised monocular depth estimation.
+arXiv:2212.10806, 2022.
+
+\bibitem{lanzillotta2025}
+G.~Lanzillotta, F.~Sarnthein, G.~Kur, T.~Hofmann, and B.~He.
+Revisiting knowledge distillation: The hidden role of dataset size.
+arXiv:2510.15516, 2025.
+
+\bibitem{clark2019bam}
+K.~Clark, M.-T.~Luong, U.~Khandelwal, C.~D.~Manning, and Q.~V.~Le.
+BAM! Born-again multi-task networks for natural language understanding.
+In \emph{ACL}, 2019.
 
 \bibitem{loshchilov2019}
 I.~Loshchilov and F.~Hutter.
