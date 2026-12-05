@@ -130,12 +130,13 @@ Run all simply continues.
 
 ## Sharing the models
 
-The three models are on Hugging Face: [oguzkagangocmez/kd-depth-students](https://huggingface.co/oguzkagangocmez/kd-depth-students).
+The models are on Hugging Face: [oguzkagangocmez/kd-depth-students](https://huggingface.co/oguzkagangocmez/kd-depth-students).
 
 ### Use a model
 
-Needs `torch`, `torchvision`, `safetensors` and `huggingface_hub`; the variants are `small-1pct`,
-`small-5pct` and `small-25pct`.
+Needs `torch`, `torchvision`, `safetensors` and `huggingface_hub`. The variants are `small-1pct`,
+`small-5pct` and `small-25pct` (test results in the report), and the larger `b3-5pct`, `v2s-5pct` and
+`v2s-100pct` (validation results only, trained after the test run).
 
 ```python
 import importlib.util
@@ -166,16 +167,23 @@ the teacher: they work at 256×192 with a small decoder, the price of being 8× 
 `scripts/export_hf.py` takes the best-on-validation weights from `.done.pt` checkpoints and writes a
 folder for Hugging Face. The folder holds one `.safetensors` file per model, `config.json`, the
 model card [`hf/README.md`](hf/README.md) and [`hf/modeling.py`](hf/modeling.py), a loader that
-needs only torch and torchvision. The three shared models are the small student at 1%, 5% and 25%
-labels, all trained with the Apache-2.0 Small teacher:
+needs only torch and torchvision. The shared models are the small student at 1%, 5% and 25%
+labels and the b3 and v2s students, all trained with the Apache-2.0 Small teacher or without a
+teacher:
 
 ```bash
 python scripts/export_hf.py --out hf_export \
   --model small-1pct=checkpoints/fix_1_short/semi_edge_lab462_seed0.done.pt \
   --model small-5pct=checkpoints/gtmask_decay/semi_edge_lab2312_seed0.done.pt \
-  --model small-25pct=checkpoints/gtmask_decay/semi_edge_lab11562_seed0.done.pt
+  --model small-25pct=checkpoints/gtmask_decay/semi_edge_lab11562_seed0.done.pt \
+  --model b3-5pct=checkpoints/b3_best_5/semi_edge_lab2312_seed0.done.pt \
+  --model v2s-5pct=checkpoints/v2s_best_5/semi_edge_lab2312_seed0.done.pt \
+  --model v2s-100pct=checkpoints/v2s_e1_100/gt_lab46248_seed0.done.pt
 hf upload <user>/<repo> hf_export .
 ```
+
+The export adds to an existing `config.json` in the output folder, so models can also be added later:
+put the repository's current `config.json` into the folder first and export only the new ones.
 
 Replace `<user>/<repo>` in the model card's code example before uploading.
 

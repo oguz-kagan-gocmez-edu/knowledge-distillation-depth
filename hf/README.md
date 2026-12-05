@@ -17,9 +17,10 @@ metrics:
 
 # Small depth students distilled from Depth Anything V2 with few labels
 
-Three small networks (3.15M parameters) for **metric** monocular depth on indoor scenes. Each was
-trained on NYU Depth V2 with only 1%, 5% or 25% of the real depth labels. Depth Anything V2 Small
-was the teacher on the unlabeled images. They come from a CS466 Deep Learning term project
+Networks for **metric** monocular depth on indoor scenes, trained on NYU Depth V2 with few real
+depth labels and Depth Anything V2 Small as the teacher on the unlabeled images. Three small
+students (3.15M parameters) were evaluated on the test set; three larger ones (11.3M and 20.7M),
+added later, only on validation (see [Larger students](#larger-students-validation-only)). They come from a CS466 Deep Learning term project
 (Özyeğin University, Fall 2026); code, logs and the report are in the
 [project repository](https://github.com/oguz-kagan-gocmez-edu/knowledge-distillation-depth).
 
@@ -38,6 +39,25 @@ At 5% seed 0 was the best of three seeds; the 3-seed mean is 0.158.
 For reference, the same student with all labels gets 0.150. The teacher, after its scale and
 shift are fitted to each test image's real depth, gets 0.062. That number needs the real depth
 at test time, so it is only an upper bound.
+
+## Larger students (validation only)
+
+Trained after the single test run, so they were **never evaluated on the test set**. The numbers
+below are on the validation set (1,000 images from 25 held-out rooms, 256×192, no crop), which is
+harder than the test set: `small-5pct` gets 0.159 there against 0.155 on test. Do not compare them
+with the test table above.
+
+| Variant | Student | Real depth labels | Recipe | Val AbsRel ↓ | Val RMSE ↓ | Val δ1 ↑ | Same student, labels only |
+|---|---|---|---|---|---|---|---|
+| `b3-5pct` | EfficientNet-B3, 11.28M | 5% (2,312) | as `small-5pct` + strong perturbation | 0.147 | 0.570 | 0.802 | 0.152 (3 seeds) |
+| `v2s-5pct` | EfficientNetV2-S, 20.70M | 5% (2,312) | as `b3-5pct` | 0.142 | 0.568 | 0.806 | 0.145 |
+| `v2s-100pct` | EfficientNetV2-S, 20.70M | 100% (46,248) | labels only, no teacher | 0.136 | 0.540 | 0.827 | – |
+
+On the same validation set the small student gets 0.159 with 5% labels and 0.153 with all labels,
+so `v2s-5pct` is better than the small student trained on all labels. With three seeds the
+`b3-5pct` recipe gives 0.149 ± 0.002; seed 0, shared here, is the best of the three. "Strong
+perturbation" means color changes and blur on the student's input for the unlabeled images, while
+the teacher's target comes from the clean image.
 
 ## Use
 
@@ -69,18 +89,25 @@ student size, parameter count and validation metrics.
 
 ## Model
 
-- **Student:** FastDepth-style encoder–decoder. The encoder is a MobileNetV3-Large backbone
-  (ImageNet-pretrained before training). The decoder concatenates skips at strides 16, 8, 4 and 2,
-  each followed by a depthwise-separable conv. The output is a sigmoid scaled to 0.001–10 m.
-- **Size and cost:** 3.15M parameters and 0.74 GFLOPs at 256×192, 8× smaller than the teacher.
-  It runs in 8.5 ms at batch 1 on an Apple M4 Pro GPU, against 45 ms for the teacher at its own
-  input size.
+- **Student:** FastDepth-style encoder–decoder. The encoder is an ImageNet-pretrained backbone:
+  MobileNetV3-Large for `small-*`, EfficientNet-B3 for `b3-*`, EfficientNetV2-S for `v2s-*`. The
+  decoder (32 channels for `small-*`, 64 for the others) concatenates skips at strides 16, 8, 4 and
+  2, each followed by a depthwise-separable conv. The output is a sigmoid scaled to 0.001–10 m.
+- **Size and cost** at 256×192, batch 1, Apple M4 Pro GPU (the teacher: 24.8M parameters, 45 ms at
+  its own input size):
+
+  | Student | Parameters | GFLOPs | Latency |
+  |---|---|---|---|
+  | `small-*` | 3.15M | 0.74 | 8.5 ms |
+  | `b3-*` | 11.28M | 2.95 | 16.7 ms |
+  | `v2s-*` | 20.70M | 6.66 | 20.7 ms |
 - **Training:**
   - Losses: scale-invariant log loss (SILog) on labeled images; scale- and shift-invariant L1 to
     the teacher's inverse depth on all images; a multi-scale gradient-matching edge loss.
   - Schedule: 24k steps, batch 8, AdamW with a one-cycle schedule.
-  - `small-5pct` and `small-25pct`: the teacher's weight falls to 0 over the second half, and the
-    teacher is off on labeled images.
+  - `small-5pct`, `small-25pct`, `b3-5pct` and `v2s-5pct`: the teacher's weight falls to 0 over
+    the second half, and the teacher is off on labeled images.
+  - `v2s-100pct`: real depth only, no teacher.
 
 ## Limitations
 
@@ -89,6 +116,7 @@ student size, parameter count and validation metrics.
   without fine-tuning.
 - The error grows with distance; beyond about 6 m it is much higher than at close range.
 - One seed per model; seed-to-seed differences are about 0.001–0.004 AbsRel.
+- The `b3-*` and `v2s-*` models have validation results only.
 - Not meant for safety-critical use.
 
 ## License and terms
@@ -99,6 +127,7 @@ student size, parameter count and validation metrics.
   - **Data:** NYU Depth V2 (Silberman et al.), in the commonly used DenseDepth copy of the
     training set. Follow the dataset's terms; it is intended for research.
   - **ImageNet initialization:** the backbone starts from the torchvision ImageNet weights.
+  - `v2s-100pct` was trained without any teacher.
 - The Base and Large Depth Anything V2 teachers (CC-BY-NC-4.0) were **not** used for these weights.
 
 ## Citation
@@ -123,6 +152,18 @@ If you use these models, please cite the works they build on:
   author    = {Howard, Andrew and Sandler, Mark and Chu, Grace and Chen, Liang-Chieh and Chen, Bo and Tan, Mingxing and Wang, Weijun and Zhu, Yukun and Pang, Ruoming and Vasudevan, Vijay and Le, Quoc V. and Adam, Hartwig},
   booktitle = {ICCV},
   year      = {2019}
+}
+@inproceedings{tan2019efficientnet,
+  title     = {{EfficientNet}: Rethinking Model Scaling for Convolutional Neural Networks},
+  author    = {Tan, Mingxing and Le, Quoc V.},
+  booktitle = {ICML},
+  year      = {2019}
+}
+@inproceedings{tan2021efficientnetv2,
+  title     = {{EfficientNetV2}: Smaller Models and Faster Training},
+  author    = {Tan, Mingxing and Le, Quoc V.},
+  booktitle = {ICML},
+  year      = {2021}
 }
 @inproceedings{wofk2019fastdepth,
   title     = {{FastDepth}: Fast Monocular Depth Estimation on Embedded Systems},
