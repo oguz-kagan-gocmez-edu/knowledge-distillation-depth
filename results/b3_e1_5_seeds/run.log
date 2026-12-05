@@ -1,0 +1,40 @@
+Device: cuda | 1 recipes x 2 seeds x 24000 steps
+
+[1/3] Data (validation = held-out rooms) and teacher outputs
+  50688 images in 249 rooms -> 25 rooms held out for validation; pool 46248, val 1000
+  [pool] 46248 images from cache /content/cache/densedepth_pool46248_seed0/pool
+  [val] 1000 images from cache /content/cache/densedepth_pool46248_seed0/val1000
+
+[2/3] Training: labeled [2312] of 46248 images, recipes ['gt']
+  -- E1 gt, 2312 labeled, seed 1
+    ~57 min left for this run
+    step  3000  gt 0.251  | val AbsRel 0.168  SILog 0.188  d1 0.731  scale x0.94
+    step  6000  gt 0.136  | val AbsRel 0.163  SILog 0.178  d1 0.759  scale x0.99
+    step  9000  gt 0.102  | val AbsRel 0.158  SILog 0.174  d1 0.777  scale x0.99
+    step 12000  gt 0.084  | val AbsRel 0.156  SILog 0.172  d1 0.765  scale x0.98
+    step 15000  gt 0.072  | val AbsRel 0.152  SILog 0.168  d1 0.791  scale x0.99
+    step 18000  gt 0.063  | val AbsRel 0.151  SILog 0.168  d1 0.780  scale x0.98
+    step 21000  gt 0.058  | val AbsRel 0.153  SILog 0.169  d1 0.779  scale x0.98
+    step 24000  gt 0.057  | val AbsRel 0.153  SILog 0.168  d1 0.782  scale x0.99
+  -- E1 gt, 2312 labeled, seed 2
+    ~38 min left for this run
+    step  3000  gt 0.253  | val AbsRel 0.181  SILog 0.189  d1 0.721  scale x0.99
+    step  6000  gt 0.140  | val AbsRel 0.161  SILog 0.175  d1 0.764  scale x1.00
+    step  9000  gt 0.104  | val AbsRel 0.162  SILog 0.174  d1 0.770  scale x1.00
+    step 12000  gt 0.085  | val AbsRel 0.154  SILog 0.171  d1 0.780  scale x0.98
+    step 15000  gt 0.072  | val AbsRel 0.153  SILog 0.167  d1 0.786  scale x0.98
+    step 18000  gt 0.064  | val AbsRel 0.155  SILog 0.168  d1 0.783  scale x0.99
+    step 21000  gt 0.059  | val AbsRel 0.151  SILog 0.166  d1 0.790  scale x0.98
+    step 24000  gt 0.057  | val AbsRel 0.152  SILog 0.166  d1 0.789  scale x0.98
+
+[3/3] Summary
+---------------------------------------------------------------------------------------------
+FEW-LABEL TEST  (validation: 1000 images from held-out rooms, best checkpoint; last = AbsRel at the final step)
+---------------------------------------------------------------------------------------------
+Labeled       Recipe            AbsRel    RMSE  d<1.25     vs gt  scale  best@           last
+2312 (5%)     E1 gt              0.151   0.586   0.785            x0.98  18000   0.152 ±0.000  (best ±0.000)
+---------------------------------------------------------------------------------------------
+Reference     constant depth     0.402   1.345   0.343
+Reference     teacher (opt.)     0.110   0.519   0.881
+---------------------------------------------------------------------------------------------
+Saved: /content/drive/MyDrive/Colab Notebooks/kd_depth_v2/results/b3_e1_5_seeds/report.json and /content/drive/MyDrive/Colab Notebooks/kd_depth_v2/results/b3_e1_5_seeds/examples.png

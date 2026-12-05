@@ -56,8 +56,8 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `b3_e4_1_5_tbase`, `v2s_e4_1_5_tbase` | as above with Depth Anything V2 Base (97.5M) as the teacher; validation only | 24k | 4 | 3–4 | dropped (see the outcome below) |
 | `b3_e1_1_5` | E1 at 1% and 5% with the b3 student, the baseline for its E4 runs; validation only | 24k | 2 | 1–1.5 | done: 0.183 and 0.154 |
 | `b3_best_5` | `strongaug_decay_5` with the b3 student, seed 0; validation only | 24k | 1 | 0.7 | done: 0.147 (small student 0.159) |
-| `b3_best_5_seeds`, `b3_e1_5_seeds` | `b3_best_5` and E1 at 5% with b3, seeds 1 and 2; validation only | 24k | 4 | 2.5 | to run |
-| `v2s_best_5`, `v2s_e1_1_5` | the best 5% recipe, and E1 at 1% and 5%, with the v2s student; validation only | 24k | 3 | 2.5 | to run |
+| `b3_best_5_seeds`, `b3_e1_5_seeds` | `b3_best_5` and E1 at 5% with b3, seeds 1 and 2; validation only | 24k | 4 | 2.5 | done: with seed 0, best recipe 0.149 ± 0.002 and E1 0.152 ± 0.001 (−2%) |
+| `v2s_best_5`, `v2s_e1_1_5` | the best 5% recipe, and E1 at 1% and 5%, with the v2s student; validation only | 24k | 3 | 2.5 | done: best recipe 0.142; E1 0.175 and 0.145 |
 | `hp_lt_025`, `hp_lt_05`, `hp_lt_2` | E4 at 1% with teacher weight λ_t 0.25, 0.5 and 2 instead of 1; validation only | 24k | 3 | 1–1.5 | done: 0.195, 0.185, 0.180 (λ_t 1: 0.177) |
 | `hp_lr_2e4`, `hp_lr_1e3` | E1 and E4 at 1% with peak learning rate 2e-4 and 1e-3 instead of 5e-4; validation only | 24k | 4 | 1.5–2 | done: E1 0.207 and 0.198, E4 0.181 and 0.175 (5e-4: 0.198, 0.177) |
 | `hp_le_1` | E4 at 1% with edge weight λ_e 1 instead of 0.5; validation only | 24k | 1 | 0.5 | done: 0.179 (λ_e 0.5: 0.177) |
@@ -240,6 +240,13 @@ gives b3 −10% at 1% and +4% at 5%, the same pattern as for the small student. 
 (`RUN_NAME = "larger_final"`) repeats the two b3 runs at 5% with seeds 1 and 2 and fills the missing
 v2s cells. The Base-teacher runs (`*_tbase`) are dropped: the Base teacher did not help the small
 student, its license keeps the models out of the release, and the seeds matter more.
+
+**Outcome of `larger_final`:** with 3 seeds at 5%, b3 gets 0.149 ± 0.002 with the best recipe and
+0.152 ± 0.001 with E1, a gain of 2% instead of the 5% of seed 0 alone. v2s gets 0.142 with the best
+recipe and 0.145 with E1 at 5% (−2%), and 0.175 with E1 at 1%, so E4 gives v2s −8% at 1%. The teacher
+helps all three students, and less as the student grows: −11%, −10%, −8% at 1% and −4%, −2%, −2% at 5%
+with the best recipe (small, b3, v2s). v2s with 5% labels and the best recipe (0.142) is better than
+b3 (0.144) and the small student (0.153) with all labels. No more larger-student runs are planned.
 
 Names of these runs: `<student>_<recipe>_<labels>_<teacher>`, e.g. `v2s_e4_1_5_tbase` is the v2s
 student with E4 at 1% and 5% labels and the Base teacher; `e1` runs have no teacher. The student
