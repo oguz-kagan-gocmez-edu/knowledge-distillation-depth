@@ -51,7 +51,7 @@ with the test table above.
 |---|---|---|---|---|---|---|---|
 | `b3-5pct` | EfficientNet-B3, 11.28M | 5% (2,312) | as `small-5pct` + strong perturbation | 0.147 | 0.570 | 0.802 | 0.152 (3 seeds) |
 | `v2s-5pct` | EfficientNetV2-S, 20.70M | 5% (2,312) | as `b3-5pct` | 0.142 | 0.568 | 0.806 | 0.145 (1 seed) |
-| `v2s-100pct` | EfficientNetV2-S, 20.70M | 100% (46,248) | labels only, no teacher | 0.136 | 0.540 | 0.827 | – |
+| `v2s-100pct` | EfficientNetV2-S, 20.70M | 100% (46,248) | labels only, no teacher | 0.136 | 0.540 | 0.827 | this model |
 
 On the same validation set the small student gets 0.159 with 5% labels and 0.153 with all labels,
 so `v2s-5pct` is better than the small student trained on all labels. With three seeds the
