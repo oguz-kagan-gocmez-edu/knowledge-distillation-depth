@@ -252,39 +252,46 @@ Run after the test set with the settings of the small student; only `--student` 
 EfficientNet-B3 (11.28M, 16.7 ms) and v2s is EfficientNetV2-S (20.70M, 20.7 ms), both with the same
 decoder; the Small teacher has 24.8M parameters and needs 45.1 ms. "Best recipe" is E4 + decay + GT
 mask + strong aug, the best setting of the small student at 5% (`strongaug_decay_5`). Cells show best
-(final) AbsRel. The small student has 3 seeds at 1% and 5% and one at 100%; b3 and v2s have **one
-seed** everywhere.
+(final) AbsRel. The small student has 3 seeds at 1% and 5% and one at 100%. b3 has **3 seeds** for E1
+and the best recipe at 5% (seed 0 from `b3_e1_1_5` and `b3_best_5`, seeds 1 and 2 from
+`b3_e1_5_seeds` and `b3_best_5_seeds`) and one seed elsewhere; v2s has **one seed** everywhere.
 
 | Labeled | Recipe | Small (3.15M) | b3 (11.28M) | v2s (20.70M) | Folders (b3, v2s) |
 |---|---|---|---|---|---|
-| 1% | E1 | 0.199 (0.200) | 0.183 (0.189) | – | `b3_e1_1_5` |
+| 1% | E1 | 0.199 (0.200) | 0.183 (0.189) | 0.175 (0.178) | `b3_e1_1_5`, `v2s_e1_1_5` |
 | 1% | E4 | 0.176 (0.181) | 0.165 (0.169) | **0.161** (0.176) | `b3_e4_1_5_tsmall`, `v2s_e4_1_5_tsmall` |
-| 5% | E1 | 0.166 (0.166) | 0.154 (0.155) | – | `b3_e1_1_5` |
+| 5% | E1 | 0.166 (0.166) | 0.152 ± 0.001 (0.153) | 0.145 (0.146) | `b3_e1_1_5` + `b3_e1_5_seeds`, `v2s_e1_1_5` |
 | 5% | E4 | 0.170 (0.172) | 0.160 (0.173) | 0.151 (0.161) | `b3_e4_1_5_tsmall`, `v2s_e4_1_5_tsmall` |
-| 5% | Best recipe | 0.159 (0.161) | **0.147** (0.147) | – | `b3_best_5` |
+| 5% | Best recipe | 0.159 (0.161) | **0.149 ± 0.002** (0.150) | **0.142** (0.142) | `b3_best_5` + `b3_best_5_seeds`, `v2s_best_5` |
 | 100% | E1 | 0.153 (0.153) | 0.144 (0.145) | **0.136** (0.137) | `b3_e1_100`, `v2s_e1_100` |
+
+The b3 seeds at 5%: E1 0.154 / 0.151 / 0.151 (RMSE 0.588, δ1 0.782), best recipe 0.147 / 0.150 / 0.150
+(RMSE 0.575, δ1 0.801). v2s with the best recipe: RMSE 0.568, δ1 0.806.
 
 Change from E1 at the same budget (best AbsRel):
 
-| Labeled | Recipe | Small | b3 |
-|---|---|---|---|
-| 1% | E4 | −11% | −10% |
-| 5% | E4 | +2.5% | +4% |
-| 5% | Best recipe | −4% | −5% |
+| Labeled | Recipe | Small | b3 | v2s |
+|---|---|---|---|---|
+| 1% | E4 | −11% | −10% | −8% |
+| 5% | E4 | +2.5% | +5% | +4% |
+| 5% | Best recipe | −4% | −2% (3 seeds) | −2% |
 
-- **The effect of the teacher is the same for b3 as for the small student.** It helps at 1%, plain E4
-  hurts slightly at 5%, and the best recipe turns that into a gain. The gain does not shrink with a
-  student 3.6× larger.
-- **b3 with 5% labels and the best recipe gets 0.147**, below the small student with all labels
-  (0.153) and close to b3 with all labels (0.144; two nearly equal runs can differ by ~2.6%). Its best
-  step is the last one. One seed so far.
+- **The teacher helps every student, but less as the student grows.** At 1% the gain falls from 11%
+  (small) to 10% (b3) and 8% (v2s); at 5% with the best recipe from 4% to 2%. With 3 seeds the b3 gain
+  at 5% (0.149 vs 0.152) is about twice the spread between seeds; the seed-0 run alone (−5%) was a lucky
+  one. The v2s gain at 5% is one seed and within what one seed can show.
+- **The pattern of the recipes is the same for all three students.** Plain E4 hurts at 5% (+2.5% to
+  +5%), and the best recipe turns that into a gain, so it is not specific to the small student.
+- **v2s with 5% labels and the best recipe gets 0.142**, below the small student (0.153) and b3 (0.144)
+  with all labels. b3 with the best recipe (0.149) is also below the small student with all labels.
 - **v2s is the best student with all labels** (0.136, RMSE 0.540, δ1 0.827): 6% below b3 and 11% below
   the small student. It is close to the Small teacher in parameters, but needs less than half of its
   time per image.
 - **Plain E4 is less stable with the larger students.** The last step is clearly worse than the best one
-  for b3 at 5% (0.173 vs 0.160) and for v2s at both budgets (0.176 vs 0.161, 0.161 vs 0.151), so
-  v2s cannot be called better than b3 at 1%.
-- The v2s rows without E1 cannot show what the teacher adds to v2s; those runs are planned.
+  for b3 at 5% (0.173 vs 0.160) and for v2s at both budgets (0.176 vs 0.161, 0.161 vs 0.151). At 1% the
+  final v2s E4 model (0.176) is barely better than the final E1 model (0.178): the gain of v2s at 1%
+  depends on picking the best checkpoint on validation. The best recipe has no such gap (best step =
+  last step for v2s, ≤ 0.004 for b3).
 
 ### Fighting overfitting: EMA, strong augmentation, extra images, teacher decay at 1% (validation only)
 
@@ -671,6 +678,11 @@ its step for each seed); **final** = the last step. δ1–δ3: share of pixels w
 | `feat20_1_5` | 1% (462) | E4 semi_edge + features, λ_f 20 | small | 24k | 1 | 0.177 | 0.703 | 0.719 | 0.922 | 0.974 | 0.079 | 21k | 0.181 | 0.699 | 0.716 |
 | `feat20_1_5` | 5% (2,312) | E4 semi_edge + features, λ_f 20 | small | 24k | 1 | 0.165 | 0.671 | 0.743 | 0.932 | 0.976 | 0.074 | 21k | 0.169 | 0.660 | 0.743 |
 | `feat20_5_seeds` | 5% (2,312) | E4 semi_edge + features, λ_f 20 | small | 24k | 2 (seeds 1, 2) | 0.166 | 0.674 | 0.744 | 0.932 | 0.975 | 0.074 | 21k | 0.168 | 0.662 | 0.748 |
+| `b3_best_5_seeds` | 5% (2,312) | E4 semi_edge + decay + GT mask + strong aug | b3 | 24k | 2 (seeds 1, 2) | 0.150 ± 0.000 | 0.577 | 0.800 | 0.953 | 0.986 | 0.064 | 21k/18k | 0.151 ± 0.000 | 0.574 | 0.804 |
+| `b3_e1_5_seeds` | 5% (2,312) | E1 gt | b3 | 24k | 2 (seeds 1, 2) | 0.151 ± 0.000 | 0.586 | 0.785 | 0.953 | 0.988 | 0.065 | 18k/21k | 0.152 ± 0.000 | 0.585 | 0.785 |
+| `v2s_best_5` | 5% (2,312) | E4 semi_edge + decay + GT mask + strong aug | v2s | 24k | 1 | 0.142 | 0.568 | 0.806 | 0.958 | 0.989 | 0.062 | 24k | 0.142 | 0.568 | 0.806 |
+| `v2s_e1_1_5` | 1% (462) | E1 gt | v2s | 24k | 1 | 0.175 | 0.644 | 0.744 | 0.939 | 0.982 | 0.073 | 12k | 0.178 | 0.640 | 0.739 |
+| `v2s_e1_1_5` | 5% (2,312) | E1 gt | v2s | 24k | 1 | 0.145 | 0.562 | 0.812 | 0.956 | 0.986 | 0.061 | 18k | 0.146 | 0.565 | 0.808 |
 
 ---
 
