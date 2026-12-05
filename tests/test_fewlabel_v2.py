@@ -540,3 +540,36 @@ def test_feature_distillation_refuses_zoom_augmentation(tmp_path):
     with pytest.raises(subprocess.CalledProcessError) as e:
         run(tmp_path, "--out", str(tmp_path / "a"), "--lambda-f", "1", "--aug")
     assert "--lambda-f cannot be used with --aug" in e.value.stderr
+
+
+def test_metric_teacher_terms(fewlabel):
+    t = torch.rand(2, 16, 16) * 5 + 0.5
+    l_t, l_e = fewlabel.metric_teacher_terms(t.clone(), t, with_edge=True)
+    assert l_t.item() < 1e-6 and l_e.item() < 1e-6
+    l_t, l_e = fewlabel.metric_teacher_terms(2 * t, t, with_edge=True)      # twice as far
+    assert abs(l_t.item() - np.log(2)) < 1e-5 and l_e.item() < 1e-5            # wrong scale, right shape
+
+
+def test_finetuned_teacher_feeds_students(tmp_path):
+    ft = ROOT / "scripts" / "finetune_teacher.py"
+    args = [sys.executable, str(ft), "--data", "dummy", "--device", "cpu", "--pool", "32", "--n-val", "16",
+            "--labeled", "25%", "--steps", "4", "--eval-every", "2", "--input-size", "98x126",
+            "--cache-dir", str(tmp_path / "cache"), "--ckpt-dir", str(tmp_path / "ck"),
+            "--out", str(tmp_path / "ft")]
+    subprocess.run(args, check=True, capture_output=True, text=True)
+    pool = tmp_path / "cache" / "dummy_pool32_seed0" / "pool"
+    d = np.load(pool / "disp_ft-small-lab8.npy")
+    assert d.shape == (32, 192, 256) and d.min() >= 1e-3 and d.max() <= 10.0      # meters
+    again = subprocess.run(args, check=True, capture_output=True, text=True)
+    assert "already fine-tuned" in again.stdout
+
+    for extra in ([], ["--teacher-metric"]):
+        out = tmp_path / f"st{len(extra)}"
+        run(tmp_path, "--out", str(out), "--teacher-file", "ft-small-lab8", *extra)
+        ref = json.loads((out / "report.json").read_text())["reference"]
+        assert "teacher_metric" in ref
+    # Depth Anything's own output is still there and still used without --teacher-file
+    assert not (pool / "disp_small.npy").exists()
+    bad = subprocess.run([sys.executable, str(SCRIPT), *BASE, "--cache-dir", str(tmp_path / "cache"),
+                          "--out", str(tmp_path / "x"), "--teacher-metric"], capture_output=True, text=True)
+    assert bad.returncode != 0 and "--teacher-file" in bad.stderr + bad.stdout

@@ -149,33 +149,13 @@ def uses_features(args):
     return args.lambda_f > 0 and any(RECIPES[r]["teacher"] for r in recipes)
 
 
-def build_data(args, device):
-    """Pool (labeled + unlabeled training images) and validation set, with teacher outputs.
+def data_sources(args):
+    """Where the pool and validation images come from, in pool order (labeled images first).
 
-    Old single-file caches (.npz, all in RAM) are still read, so past runs stay reproducible.
-    New caches are folders of .npy files read from disk on demand (kd_depth.poolcache),
-    so the full ~45K-image pool works with little RAM.
+    Returns (tag, n_pool, n_val, meta, pool_src, val_src, pool_key, val_key); pool_src and val_src
+    are callables returning iterators of (PIL RGB image, depth in meters).
     """
-    dummy = args.data == "dummy"
-    tag = "dummy" if dummy else "densedepth"
-    old = Path(args.cache_dir) / f"{tag}_pool{args.pool}_val{args.n_val}_seed{args.seed}_{args.teacher}.npz"
-    if old.exists() and not args.no_cache and not uses_features(args):   # no region affinity in there
-        d = np.load(old)
-        print(f"  loaded data + teacher outputs from cache {old.name}")
-        meta = json.loads(str(d["meta"]))
-        pool = {k: d[f"pool_{k}"] for k in ("rgb", "depth", "disp")}
-        val = {k: d[f"val_{k}"] for k in ("rgb", "depth", "disp")}
-        return pool, val, meta
-
-    loaded = []                                 # load the teacher once, and only if needed
-
-    def make_teacher():
-        if not loaded:
-            loaded.append(fz.DummyTeacher() if dummy else fz.DepthAnythingTeacher(args.teacher, device))
-            print(f"  teacher: {loaded[0].name}")
-        return loaded[0]
-
-    if dummy:
+    if args.data == "dummy":
         if args.pool < 0:
             raise SystemExit("--pool -1 (all images) needs real data")
         n_pool, n_val = args.pool, args.n_val
@@ -199,15 +179,60 @@ def build_data(args, device):
         pool_src = lambda: iter_rows(pool_rows, read, resolve)
         val_src = lambda: iter_rows(val_rows, read, resolve)
         pool_key, val_key = poolcache.list_hash(pool_rows), poolcache.list_hash(val_rows)
+    tag = "dummy" if args.data == "dummy" else "densedepth"
+    return tag, n_pool, n_val, meta, pool_src, val_src, pool_key, val_key
 
+
+def teacher_tag(args):
+    """Name of the cached teacher output: the Depth Anything size, or a fine-tuned teacher's file."""
+    return getattr(args, "teacher_file", None) or args.teacher
+
+
+def build_data(args, device, teacher_factory=None):
+    """Pool (labeled + unlabeled training images) and validation set, with teacher outputs.
+
+    Old single-file caches (.npz, all in RAM) are still read, so past runs stay reproducible.
+    New caches are folders of .npy files read from disk on demand (kd_depth.poolcache),
+    so the full ~45K-image pool works with little RAM.
+
+    With --teacher-file the cache holds a fine-tuned teacher's metric depth, written by
+    scripts/finetune_teacher.py, which passes its model as teacher_factory.
+    """
+    dummy = args.data == "dummy"
+    tag = "dummy" if dummy else "densedepth"
+    old = Path(args.cache_dir) / f"{tag}_pool{args.pool}_val{args.n_val}_seed{args.seed}_{args.teacher}.npz"
+    if (old.exists() and not args.no_cache and not uses_features(args)   # no region affinity in there
+            and not getattr(args, "teacher_file", None)):
+        d = np.load(old)
+        print(f"  loaded data + teacher outputs from cache {old.name}")
+        meta = json.loads(str(d["meta"]))
+        pool = {k: d[f"pool_{k}"] for k in ("rgb", "depth", "disp")}
+        val = {k: d[f"val_{k}"] for k in ("rgb", "depth", "disp")}
+        return pool, val, meta
+
+    loaded = []                                 # load the teacher once, and only if needed
+
+    def make_teacher():
+        if not loaded:
+            if teacher_factory is not None:
+                loaded.append(teacher_factory())
+            elif getattr(args, "teacher_file", None):
+                raise SystemExit(f"no cached output of teacher {args.teacher_file!r} in {args.cache_dir}; "
+                                 "make it first with scripts/finetune_teacher.py")
+            else:
+                loaded.append(fz.DummyTeacher() if dummy else fz.DepthAnythingTeacher(args.teacher, device))
+            print(f"  teacher: {loaded[0].name}")
+        return loaded[0]
+
+    tag, n_pool, n_val, meta, pool_src, val_src, pool_key, val_key = data_sources(args)
     pool_dir, val_dir = cache_dirs(Path(args.cache_dir), tag, n_pool, n_val, args.seed)
     if args.no_cache:
         for d in (pool_dir, val_dir):
             if d.exists():
                 shutil.rmtree(d)
-    pool = poolcache.build(pool_dir, n_pool, pool_src, pool_key, make_teacher, args.teacher,
+    pool = poolcache.build(pool_dir, n_pool, pool_src, pool_key, make_teacher, teacher_tag(args),
                            args.teacher_batch, "pool", with_aff=uses_features(args))
-    val = poolcache.build(val_dir, n_val, val_src, val_key, make_teacher, args.teacher,
+    val = poolcache.build(val_dir, n_val, val_src, val_key, make_teacher, teacher_tag(args),
                           args.teacher_batch, "val")
     val = {k: np.asarray(v) for k, v in val.items()}           # small: keep in RAM
     loaded.clear()                                             # free the teacher's memory
@@ -323,6 +348,27 @@ def teacher_terms(pred, tdisp, with_edge, scales=4, w=None):
     return l_t, l_e / scales
 
 
+def metric_teacher_terms(pred, tdepth, with_edge, scales=4, w=None):
+    """Teacher loss for a fine-tuned teacher that gives depth in meters (--teacher-metric).
+
+    L1 between the log depths, so the teacher also sets the scale, unlike teacher_terms; the edge
+    term matches the gradients of the log-depth difference at several scales, as there.
+    """
+    r = torch.log(pred.clamp(min=MIN_D)) - torch.log(tdepth.clamp(min=MIN_D))
+    avg = (lambda v: v.mean()) if w is None else (lambda v: (v.flatten(1).mean(1) * w).mean())
+    l_t = avg(r.abs())
+    if not with_edge:
+        return l_t, None
+    r = r.unsqueeze(1)
+    l_e = 0.0
+    for s in range(scales):
+        if s:
+            r = F.avg_pool2d(r, 2)
+        l_e = l_e + avg((r[..., :, 1:] - r[..., :, :-1]).abs()) \
+                  + avg((r[..., 1:, :] - r[..., :-1, :]).abs())
+    return l_t, l_e / scales
+
+
 def flip_affinity(aff, flip):
     """Region affinity of the horizontally flipped image, for the images in `flip` (a bool mask)."""
     grid = aff.unflatten(2, fz.NODES).unflatten(1, fz.NODES)        # (B, rows, cols, rows, cols)
@@ -394,7 +440,7 @@ def run_signature(recipe, n_lab, seed, n_pool, args):
 OPTIONAL_DEFAULTS = {"teacher_decay": 0.0, "label_subset": 0, "aug": False,
                      "weight_decay": 1e-4, "dropout": 0.0, "pool_gt": False, "lambda_t_lab": 1.0,
                      "teacher_floor": 0.0, "ema": 0.0, "enc_lr": 1.0, "strong_aug": False,
-                     "lambda_f": 0.0}
+                     "lambda_f": 0.0, "teacher_file": None, "teacher_metric": False}
 
 
 def augment(x, d, t, gen, max_scale=1.25):
@@ -583,6 +629,8 @@ def train_run(recipe, n_lab, seed, pool, val, args, device, extra=None):
             b_rgb, b_depth, b_disp = rgb[ii], depth[ii], disp[ii]
         x = torch.from_numpy(b_rgb).permute(0, 3, 1, 2).float().div(255)
         d, t = torch.from_numpy(b_depth), torch.from_numpy(b_disp).float()
+        if args.teacher_file and not args.teacher_metric:   # file holds meters: SSI loss wants 1/depth
+            t = 1.0 / t.clamp(min=MIN_D)
         flip = torch.rand(bs, generator=gen) < 0.5
         x[flip], d[flip], t[flip] = x[flip].flip(-1), d[flip].flip(-1), t[flip].flip(-1)
         if use_feat:
@@ -606,7 +654,8 @@ def train_run(recipe, n_lab, seed, pool, val, args, device, extra=None):
             w = None
             if args.lambda_t_lab != 1.0:               # teacher weight on images with real depth
                 w = torch.where(is_lab, args.lambda_t_lab, 1.0).float()
-            l_t, l_e = teacher_terms(pred, t, cfg["edge"], w=w)
+            terms = metric_teacher_terms if args.teacher_metric else teacher_terms
+            l_t, l_e = terms(pred, t, cfg["edge"], w=w)
             loss = loss + ramp * args.lambda_t * l_t
             logs["teacher"].append(l_t.item())
             if cfg["edge"]:
@@ -737,6 +786,12 @@ def main():
     ap.add_argument("--extra-pool", default=None,
                     help="zip or folder of extra unlabeled images (scripts/prepare_places.py), "
                          "drawn with the pool in the unlabeled half of E3/E4 batches")
+    ap.add_argument("--teacher-file", default=None,
+                    help="use a fine-tuned teacher's cached depth (the name finetune_teacher.py printed) "
+                         "instead of Depth Anything's relative output")
+    ap.add_argument("--teacher-metric", action="store_true",
+                    help="with --teacher-file: the teacher loss compares depth in meters (log L1), so the "
+                         "teacher also sets the scale; without it the loss stays scale-and-shift free")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--out", default="results/fewlabel_v2")
     ap.add_argument("--cache-dir", default="cache",
@@ -768,6 +823,13 @@ def main():
         raise SystemExit("--lambda-f cannot be used with --aug: the cached teacher affinity is of the whole "
                          "image, not of the zoomed-in crop (--strong-aug only changes colors and works)")
 
+    if args.teacher_metric and not args.teacher_file:
+        raise SystemExit("--teacher-metric needs --teacher-file (Depth Anything's own output has no scale)")
+    if args.teacher_file and (args.lambda_f > 0 or args.extra_pool):
+        raise SystemExit("--teacher-file does not work with --lambda-f or --extra-pool")
+    if args.teacher_metric and args.aug:
+        raise SystemExit("--teacher-metric cannot be used with --aug: the zoom changes the depth in meters")
+
     device = fz.pick_device(args.device)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -790,9 +852,14 @@ def main():
         torch.mps.empty_cache()
 
     # references on the validation rooms
-    val_teacher = np.stack([fz.align_teacher(d.astype(np.float32), g)[0]
-                            for d, g in zip(val["disp"], val["depth"])])
+    val_disp = val["disp"].astype(np.float32)
+    if args.teacher_file:                              # meters: also score the teacher as it is
+        ref_metric = fz.depth_metrics(val_disp, val["depth"])
+        val_disp = 1.0 / np.clip(val_disp, MIN_D, None)
+    val_teacher = np.stack([fz.align_teacher(d, g)[0] for d, g in zip(val_disp, val["depth"])])
     ref = {"teacher_aligned_optimistic": fz.depth_metrics(val_teacher, val["depth"])}
+    if args.teacher_file:
+        ref["teacher_metric"] = ref_metric
     lab0 = pool["depth"][:budgets[0]]
     const = np.full_like(val["depth"], float(np.median(lab0[(lab0 > MIN_D) & (lab0 < MAX_D)])))
     ref["constant_depth"] = fz.depth_metrics(const, val["depth"])
@@ -861,6 +928,10 @@ def main():
     c, t = ref["constant_depth"], ref["teacher_aligned_optimistic"]
     print(f"{'Reference':<14}{'constant depth':<16}{c['AbsRel']:>8.3f}{c['RMSE']:>8.3f}{c['delta1']:>8.3f}")
     print(f"{'Reference':<14}{'teacher (opt.)':<16}{t['AbsRel']:>8.3f}{t['RMSE']:>8.3f}{t['delta1']:>8.3f}")
+    if "teacher_metric" in ref:
+        t = ref["teacher_metric"]
+        print(f"{'Reference':<14}{'teacher as is':<16}"
+              f"{t['AbsRel']:>8.3f}{t['RMSE']:>8.3f}{t['delta1']:>8.3f}")
     print(line)
     for n_lab, v in verdicts.items():
         print(f"{n_lab} labeled: {v}")

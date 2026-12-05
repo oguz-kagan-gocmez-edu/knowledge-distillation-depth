@@ -63,6 +63,7 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `hp_le_1` | E4 at 1% with edge weight λ_e 1 instead of 0.5; validation only | 24k | 1 | 0.5 | done: 0.179 (λ_e 0.5: 0.177) |
 | `feat5_1_5`, `feat20_1_5` | E4 at 1% and 5% with feature distillation (`--lambda-f` 5 and 20); validation only | 24k | 4 | 2–3 (+ one teacher pass) | done: 0.175 and 0.177 at 1%, 0.169 and 0.165 at 5% (E4: 0.176, 0.170) |
 | `feat20_5_seeds` | `feat20_1_5` at 5% with seeds 1 and 2; validation only | 24k | 2 | 1 | done: 0.166 ± 0.001 over seeds 0–2 |
+| `finetuned` | the teacher fine-tuned to metric depth on the same 1% and 5% labels (`scripts/finetune_teacher.py`), then E4 from it with the teacher in meters (`ftm_*`) or shape only (`fts_*`); validation only | 6k + 24k | 2 + 4 | 3–4 (+ two passes over the pool) | planned |
 | `reg_1_aug` | E1 vs E4 at 1% with `--aug` (random zoom-in crop with depth divided by the zoom, color jitter) | 24k | 2 | 1 | done |
 | `reg_1_wd` | E1 vs E4 at 1% with weight decay 0.01 instead of 1e-4 | 24k | 2 | 1 | done |
 | `reg_1_drop` | E1 vs E4 at 1% with channel dropout 0.2 before the decoder head | 24k | 2 | 1 | done |
@@ -295,3 +296,18 @@ makes one more teacher pass over the pool and adds about 1.7 GB to the teacher c
 **Outcome of the `feat*` runs:** no change at 1%. At 5%, λ_f 20 was better by enough to check it with
 seeds 1 and 2 (`feat20_5_seeds`): 0.166 ± 0.001 over three seeds against 0.170 ± 0.001 for E4, lower for
 each seed. The gain is real but small; E1 also gets 0.166 and `strongaug_decay_5` gets 0.159.
+
+**Why the `finetuned` runs:** the obvious alternative to distilling a frozen teacher is to fine-tune the
+teacher itself on the few labels. Two questions: how good is Depth Anything V2 Small after fine-tuning
+on 462 or 2,312 labeled images (24.8M parameters, 45 ms), and does a student learn more from it than
+from the frozen teacher? `scripts/finetune_teacher.py` gives the teacher a metric head (sigmoid × 10 m;
+only the last 1×1 conv is new), trains it with SILog on the same labeled images as the students
+(6k steps, batch 4, input 392×518, decoder lr 5e-5, encoder 5e-6), keeps the step with the lowest
+validation AbsRel and writes its depth for every pool and validation image into the cache
+(`disp_ft-small-lab<N>.npy`, in meters). Its own validation scores go to
+`results/finetune_teacher/<name>/report.json`. Then E4 is trained from it in two ways: `ftm_*` compares
+log depth in meters (`--teacher-metric`), so the teacher also sets the scale; `fts_*` keeps the usual
+scale-and-shift free loss, so only a better shape can help. Baselines: E4 0.176 at 1% and 0.170 at 5%,
+E1 0.199 and 0.166, best 5% recipe 0.159. `RUN_NAME = "finetuned"` in the notebook fine-tunes both
+teachers first (the "Fine-tuned teacher" cell), then trains the four students. Run after the test set
+and decided on validation only; the test set is not used.
