@@ -48,3 +48,43 @@ def test_export_roundtrip(tmp_path, size):
         assert torch.allclose(model.eval()(x), hub(x), atol=1e-5)
     depth = modeling.predict(hub, (torch.rand(240, 320, 3) * 255).byte().numpy())
     assert depth.shape == (240, 320) and depth.min() >= 1e-3 and depth.max() <= 10.0
+
+
+def _done(tmp_path, name, teacher, recipe="semi_edge"):
+    export = load("export_hf", ROOT / "scripts" / "export_hf.py")
+    state = export.Student("tiny", pretrained=False).state_dict()
+    path = tmp_path / f"{name}.done.pt"
+    torch.save({"signature": {"recipe": recipe, "teacher": teacher},
+                "best": {"AbsRel": 0.15, "step": 3}, "best_state": state}, path)
+    return export, path
+
+
+def test_base_teacher_students_need_the_nc_card(tmp_path, monkeypatch):
+    export, nc = _done(tmp_path, "nc", "base")
+    _, mit = _done(tmp_path, "mit", "small")
+    _, e1 = _done(tmp_path, "e1", "base", recipe="gt")          # labels only: no teacher, MIT
+    assert export.license_of(torch.load(e1, weights_only=False)) == "mit"
+
+    with pytest.raises(SystemExit, match="cc-by-nc-4.0"):         # default MIT card refuses it
+        export.main(["--out", str(tmp_path / "a"), "--model", f"tiny-tbase={nc}"])
+    with pytest.raises(SystemExit, match="TBD"):                  # the card has no results yet
+        export.main(["--out", str(tmp_path / "b"), "--card", "nc", "--model", f"tiny-tbase={nc}"])
+
+    card = tmp_path / "card"
+    card.mkdir()
+    (card / "README.md").write_text((ROOT / "hf_nc" / "README.md").read_text().replace("TBD", "0.1"))
+    (card / "LICENSE").write_text((ROOT / "hf_nc" / "LICENSE").read_text())
+    monkeypatch.setitem(export.CARDS, "nc", card)
+    out = tmp_path / "nc_export"
+    export.main(["--out", str(out), "--card", "nc", "--model", f"tiny-tbase={nc}"])
+    info = json.loads((out / "config.json").read_text())["variants"]["tiny-tbase"]
+    assert info["license"] == "cc-by-nc-4.0" and info["teacher"] == "base"
+    assert "license: cc-by-nc-4.0" in (out / "README.md").read_text()
+    assert (out / "LICENSE").read_text().startswith("Attribution-NonCommercial 4.0 International")
+
+    with pytest.raises(SystemExit, match="mit"):                  # a Small-teacher student stays out
+        export.main(["--out", str(out), "--card", "nc", "--model", f"tiny-mit={mit}"])
+    mit_out = tmp_path / "mit_export"
+    export.main(["--out", str(mit_out), "--model", f"tiny-mit={mit}"])
+    assert not (mit_out / "LICENSE").exists()
+    assert "license: mit" in (mit_out / "README.md").read_text()

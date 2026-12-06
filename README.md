@@ -199,3 +199,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how experiments are tracked with issu
 and pull requests, and [CITATIONS.md](CITATIONS.md) for the models, data and methods used.
 The code is released under the [MIT License](LICENSE). NYU Depth V2 and Depth Anything V2 have their
 own licenses; neither the data nor model weights are included in this repository.
+
+Released weights follow the teacher they were trained with. Students of the Depth Anything V2 Small
+teacher (Apache-2.0), or of no teacher, are MIT and go to one Hugging Face repository with the card in
+`hf/`. Students of the Base or Large teacher (CC BY-NC 4.0) inherit that license: they go to a separate
+repository with the card and license text in `hf_nc/`, for non-commercial use only.
+`scripts/export_hf.py` reads the teacher from each checkpoint and refuses to put the two in one folder.
