@@ -64,6 +64,7 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `feat5_1_5`, `feat20_1_5` | E4 at 1% and 5% with feature distillation (`--lambda-f` 5 and 20); validation only | 24k | 4 | 2–3 (+ one teacher pass) | done: 0.175 and 0.177 at 1%, 0.169 and 0.165 at 5% (E4: 0.176, 0.170) |
 | `feat20_5_seeds` | `feat20_1_5` at 5% with seeds 1 and 2; validation only | 24k | 2 | 1 | done: 0.166 ± 0.001 over seeds 0–2 |
 | `finetuned` | the teacher fine-tuned to metric depth on the same 1% and 5% labels (`scripts/finetune_teacher.py`), then E4 from it with the teacher in meters (`ftm_*`) or shape only (`fts_*`); validation only | 6k + 24k | 2 + 4 | 3–4 (+ two passes over the pool) | planned |
+| `tbase_v2s` | the v2s student with the Base teacher: the best 5% recipe (`v2s_best_5_tbase`) and E4 at 1% and 5% (`v2s_e4_1_5_tbase`); validation only | 24k | 3 | 2.5–3 | planned |
 | `reg_1_aug` | E1 vs E4 at 1% with `--aug` (random zoom-in crop with depth divided by the zoom, color jitter) | 24k | 2 | 1 | done |
 | `reg_1_wd` | E1 vs E4 at 1% with weight decay 0.01 instead of 1e-4 | 24k | 2 | 1 | done |
 | `reg_1_drop` | E1 vs E4 at 1% with channel dropout 0.2 before the decoder head | 24k | 2 | 1 | done |
@@ -311,3 +312,12 @@ scale-and-shift free loss, so only a better shape can help. Baselines: E4 0.176 
 E1 0.199 and 0.166, best 5% recipe 0.159. `RUN_NAME = "finetuned"` in the notebook fine-tunes both
 teachers first (the "Fine-tuned teacher" cell), then trains the four students. Run after the test set
 and decided on validation only; the test set is not used.
+
+**Why `tbase_v2s`:** the Base teacher did not help the small student (E4 0.176 and 0.169 against 0.176
+and 0.170 with the Small teacher), but a 20.7M student may be able to use a better teacher where a
+3.15M one could not. Baselines with the Small teacher (v2s): E4 0.161 at 1% and 0.151 at 5%, best 5%
+recipe 0.142. The Base teacher's outputs are already cached from `teacher_base_1_5`. If the best 5%
+recipe is clearly better than 0.142, it is released, but only under CC BY-NC 4.0, the Base teacher's
+license: `scripts/export_hf.py --card nc` into its own folder, uploaded to a separate repository
+(`kd-depth-students-nc`), with the card and license text in `hf_nc/`. Fill the TBD values of that card
+first; the export refuses a card that still has them.
