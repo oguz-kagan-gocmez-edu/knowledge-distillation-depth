@@ -1,0 +1,67 @@
+  50688 images in 249 rooms -> 25 rooms held out for validation; pool 46248, val 1000
+Device: cuda | ft-small-lab462: 462 labeled of 46248, validation 1000, input 392x518, 6000 steps
+Loading weights:   0%|          | 0/287 [00:00<?, ?it/s]Loading weights: 100%|██████████| 287/287 [00:00<00:00, 5400.23it/s]
+
+[1/3] Labeled and validation images
+
+[2/3] Fine-tuning
+    ~9 min of training
+    step   250  train SILog 0.358  | val AbsRel 0.147  RMSE 0.568  d1 0.816
+    step   500  train SILog 0.144  | val AbsRel 0.129  RMSE 0.495  d1 0.866
+    step   750  train SILog 0.126  | val AbsRel 0.124  RMSE 0.458  d1 0.887
+    step  1000  train SILog 0.109  | val AbsRel 0.121  RMSE 0.466  d1 0.879
+    step  1250  train SILog 0.099  | val AbsRel 0.118  RMSE 0.446  d1 0.895
+    step  1500  train SILog 0.094  | val AbsRel 0.114  RMSE 0.428  d1 0.899
+    step  1750  train SILog 0.087  | val AbsRel 0.110  RMSE 0.419  d1 0.899
+    step  2000  train SILog 0.081  | val AbsRel 0.109  RMSE 0.431  d1 0.900
+    step  2250  train SILog 0.078  | val AbsRel 0.113  RMSE 0.436  d1 0.900
+    step  2500  train SILog 0.074  | val AbsRel 0.106  RMSE 0.414  d1 0.903
+    step  2750  train SILog 0.071  | val AbsRel 0.110  RMSE 0.430  d1 0.904
+    step  3000  train SILog 0.065  | val AbsRel 0.112  RMSE 0.419  d1 0.901
+    step  3250  train SILog 0.063  | val AbsRel 0.113  RMSE 0.425  d1 0.900
+    step  3500  train SILog 0.060  | val AbsRel 0.109  RMSE 0.416  d1 0.908
+    step  3750  train SILog 0.056  | val AbsRel 0.108  RMSE 0.411  d1 0.908
+    step  4000  train SILog 0.054  | val AbsRel 0.109  RMSE 0.415  d1 0.905
+    step  4250  train SILog 0.051  | val AbsRel 0.108  RMSE 0.411  d1 0.907
+    step  4500  train SILog 0.050  | val AbsRel 0.108  RMSE 0.411  d1 0.907
+    step  4750  train SILog 0.048  | val AbsRel 0.107  RMSE 0.410  d1 0.909
+    step  5000  train SILog 0.046  | val AbsRel 0.106  RMSE 0.410  d1 0.910
+    step  5250  train SILog 0.046  | val AbsRel 0.107  RMSE 0.408  d1 0.909
+    step  5500  train SILog 0.045  | val AbsRel 0.107  RMSE 0.410  d1 0.909
+    step  5750  train SILog 0.044  | val AbsRel 0.107  RMSE 0.410  d1 0.910
+    step  6000  train SILog 0.045  | val AbsRel 0.107  RMSE 0.409  d1 0.910
+  best: step 2500, val AbsRel 0.106, RMSE 0.414, d1 0.903
+Saved: /content/drive/MyDrive/Colab Notebooks/kd_depth_v2/results/finetune_teacher/ft-small-lab462/report.json
+
+[3/3] Depth of every pool and validation image -> disp_ft-small-lab462.npy in the pool cache
+  50688 images in 249 rooms -> 25 rooms held out for validation; pool 46248, val 1000
+  [pool] building disp_ft-small-lab462 for 46248 images in /content/cache/densedepth_pool46248_seed0/pool
+  teacher: ft-small-lab462
+  [pool] 2000/46248 images (29s, ~11 min left)
+  [pool] 4000/46248 images (60s, ~10 min left)
+  [pool] 6000/46248 images (90s, ~10 min left)
+  [pool] 8000/46248 images (120s, ~10 min left)
+  [pool] 10000/46248 images (149s, ~9 min left)
+  [pool] 12000/46248 images (179s, ~9 min left)
+  [pool] 14000/46248 images (209s, ~8 min left)
+  [pool] 16000/46248 images (239s, ~8 min left)
+  [pool] 18000/46248 images (268s, ~7 min left)
+  [pool] 20000/46248 images (297s, ~7 min left)
+  [pool] 22000/46248 images (327s, ~6 min left)
+  [pool] 24000/46248 images (356s, ~6 min left)
+  [pool] 26000/46248 images (385s, ~5 min left)
+  [pool] 28000/46248 images (414s, ~5 min left)
+  [pool] 30000/46248 images (444s, ~4 min left)
+  [pool] 32000/46248 images (473s, ~4 min left)
+  [pool] 34000/46248 images (502s, ~3 min left)
+  [pool] 36000/46248 images (531s, ~3 min left)
+  [pool] 38000/46248 images (561s, ~2 min left)
+  [pool] 40000/46248 images (590s, ~2 min left)
+  [pool] 42000/46248 images (619s, ~1 min left)
+  [pool] 44000/46248 images (649s, ~1 min left)
+  [pool] 46000/46248 images (678s, ~0 min left)
+  [pool] 46248/46248 images (682s)
+  [val] building disp_ft-small-lab462 for 1000 images in /content/cache/densedepth_pool46248_seed0/val1000
+  [val] 1000/1000 images (15s)
+
+Now train students with:  scripts/fewlabel_v2.py --teacher-file ft-small-lab462 [--teacher-metric] --labeled 462 ...

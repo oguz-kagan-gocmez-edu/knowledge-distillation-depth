@@ -527,11 +527,10 @@ everywhere.
 \subsection{Other ways to reduce overfitting}
 \label{sec:overfit}
 
-After the test evaluation I tried four more ideas on validation, each on top of E4:
-an exponential moving average (EMA) of the student weights with decay 0.999, as in Mean
-Teacher~\cite{tarvainen2017}; strong color changes and blur on the student's unlabeled input
-images, while the teacher's target comes from the clean image, as in Depth
-Anything~\cite{yang2024dav1}; about 16,000 extra unlabeled indoor images from the validation set of
+After the test I tried four more ideas on validation, on top of E4: an EMA of the student weights
+(decay 0.999) as in Mean Teacher~\cite{tarvainen2017}; strong color changes and blur on the
+student's unlabeled inputs, with the teacher seeing the clean image, as in Depth
+Anything~\cite{yang2024dav1}; about 16,000 extra unlabeled indoor images from
 Places365~\cite{zhou2018}; and the teacher decay at 1\% with 63k steps.
 
 \begin{table}[t]
@@ -542,14 +541,12 @@ Setting & 1\% & 5\% \\
 \midrule
 E4 (3 seeds) & 0.176 $\pm$ 0.001 & 0.170 $\pm$ 0.001 \\
 E4 + EMA & 0.176 & 0.166 \\
-E4 + EMA, encoder learning rate $\times$0.1 & 0.194 & 0.186 \\
 E4 + strong perturbation & 0.176 & 0.164 \\
 E4 + Places365 images & 0.177 & 0.164 \\
 E4 + decay, 63k steps (3 seeds) & 0.178 $\pm$ 0.007 & -- \\
 \midrule
 E4 + decay + GT mask (3 seeds) & -- & 0.161 $\pm$ 0.003 \\
 \quad + strong perturbation (3 seeds) & -- & \best{0.159 $\pm$ 0.001} \\
-\quad + strong perturbation + Places365 (3 seeds) & -- & \best{0.159 $\pm$ 0.001} \\
 \bottomrule
 \end{tabular}
 \caption{Further attempts against overfitting: validation AbsRel ($\downarrow$), best checkpoint, one
@@ -557,21 +554,17 @@ seed unless noted.}
 \label{tab:overfit}
 \end{table}
 
-Nothing improves the 1\% result (Table~\ref{tab:overfit}). There the student overfits to its 462
-labeled images, and these changes mostly act on the unlabeled half of the batch. Fading the teacher out in
-a long run is even harmful: the final error rises to 0.220 $\pm$ 0.026. At 5\% EMA, strong
-perturbation and the extra images each lower the error of E4 by 2--4\%. On top of the best 5\% recipe
-strong perturbation gives 0.159 against 0.161, which is within the seed spread, and the extra images
-add nothing to it. A ten times lower encoder learning rate makes the student underfit.
+Nothing improves the 1\% result (Table~\ref{tab:overfit}): there the student overfits to its 462
+labeled images, and these changes act mostly on the unlabeled images. Fading the teacher out in a
+long run is even harmful (final error $0.220\pm0.026$). At 5\% EMA, strong perturbation and the
+extra images each lower the error of E4 by 2--4\%, but on top of the best recipe they stay within
+the seed spread.
 
 \paragraph{Feature distillation.} Finally I added a loss on the teacher's features, after the
-pairwise distillation of Liu et al.~\cite{liu2019}. The teacher (a ViT) and the student (a CNN) have
-features of different size, so I compare how similar the regions of an image are to each other: both
-feature maps (the last layer of the teacher's encoder, the student's decoder at stride 16) are pooled to
-$12\times16$ regions, the image's mean feature is subtracted, and the cosine similarity of every pair
-of regions gives a $192\times192$ matrix. The loss is the mean squared difference of the two matrices,
-weighted by $\lambda_f$ and ramped up like the teacher loss. The teacher's matrices are stored as
-8-bit integers (1.7\,GB for the pool). At 1\% it changes nothing (0.175 with $\lambda_f=5$, 0.177
+pairwise distillation of Liu et al.~\cite{liu2019}. Since the teacher (a ViT) and the student (a CNN)
+have features of different size, both feature maps (the teacher's last encoder layer, the student's
+decoder at stride 16) are pooled to $12\times16$ regions, and the loss is the mean squared difference
+of their $192\times192$ cosine-similarity matrices, weighted by $\lambda_f$. At 1\% it changes nothing (0.175 with $\lambda_f=5$, 0.177
 with 20). At 5\% $\lambda_f=20$ gives $0.166\pm0.001$ over three seeds against $0.170\pm0.001$
 for E4, lower for every seed, but this only reaches E1 (0.166) and stays above the best 5\% recipe
 (0.159). The structure of the teacher's features thus adds little beyond its depth maps.
@@ -579,18 +572,16 @@ for E4, lower for every seed, but this only reaches E1 (0.166) and stays above t
 \subsection{Larger teacher and larger student}
 \label{sec:larger}
 
-After the test, with settings fixed beforehand and on validation only, I changed only the teacher or
-only the student (seed 0). With Depth Anything V2 Base (97.5M) and Large (335M) as teachers, E4
-gets 0.176 and 0.178 at 1\% and 0.169 and 0.166 at 5\%, against 0.176 and 0.170 with Small: all
-within seed noise. This holds although the Base teacher is itself better than Small (aligned
-reference 0.106 vs.\ 0.110). The aligned reference of the Large teacher is worse (0.121); I did not
-investigate why. A 13$\times$ larger teacher thus does not help this student.
+After the test, on validation only, I changed only the teacher or only the student (seed 0). With
+Depth Anything V2 Base (97.5M) and Large (335M) as teachers, E4 gets 0.176 and 0.178 at 1\% and
+0.169 and 0.166 at 5\%, against 0.176 and 0.170 with Small: all within seed noise, although Base is
+itself better than Small (aligned reference 0.106 vs.\ 0.110; Large 0.121). The larger v2s student
+below gains nothing from Base either: 0.162 and 0.151 with E4, 0.142 with the best recipe, as with Small.
 
-The base student (EfficientNet-B0, 4.23M) behaves like the small one (0.152 at 25\% with decay and
-GT mask against $0.155\pm0.001$, 0.153 at 100\% with E1). I therefore trained two clearly larger
-students, b3 (EfficientNet-B3, 11.28M) and v2s (EfficientNetV2-S, 20.70M), with the same settings
-(Table~\ref{tab:larger}). With all labels both are clearly better than the small student (0.144 and
-0.136 against 0.153), so with plenty of labels the size of the student is part of the limit.
+The base student (EfficientNet-B0, 4.23M) behaves like the small one (0.152 at 25\%, 0.153 at
+100\%), so I trained two clearly larger students, b3 (EfficientNet-B3, 11.28M) and v2s
+(EfficientNetV2-S, 20.70M), with the same settings (Table~\ref{tab:larger}). With all labels both
+beat the small student (0.144 and 0.136 against 0.153).
 
 \begin{table}[t]
 \centering\small
@@ -614,16 +605,28 @@ other cells one seed. All runs after the test evaluation.}
 \label{tab:larger}
 \end{table}
 
-The teacher helps all three students in the same pattern: it gives a clear gain at 1\%, plain E4
-is worse than E1 at 5\%, and the best 5\% recipe turns this into a gain. The gain shrinks as the
-student grows, from 11\% to 8\% at 1\% and from 4\% to 2\% at 5\%; for b3 at 5\% the three seeds
-confirm it (0.149 vs.\ 0.152, all seeds below E1), while the v2s cells have one seed. A larger
-student thus needs the teacher less, but it still uses it. With plain E4 the final model of the
-larger students is much worse than the best one (v2s at 1\%: 0.176 vs.\ 0.161, close to the final E1
-model at 0.178), so there the gain depends on choosing the checkpoint on validation; the best recipe
-has no such gap. In absolute terms v2s with 5\% labels and the best recipe (0.142) is better than
+The teacher helps all three students in the same pattern: a clear gain at 1\%, plain E4 worse than
+E1 at 5\%, and a gain again with the best 5\% recipe. The gain shrinks as the student grows, from 11\%
+to 8\% at 1\% and from 4\% to 2\% at 5\% (for b3 at 5\% all three seeds are below E1). A larger
+student thus needs the teacher less, but still uses it. With plain E4 the final model of the larger
+students is much worse than the best one (v2s at 1\%: 0.176 vs.\ 0.161); the best recipe has no
+such gap. In absolute terms v2s with 5\% labels and the best recipe (0.142) is better than
 the small and the b3 student trained on all labels, at 6.6$\times$ the parameters and 2.4$\times$
 the latency of the small student (Table~\ref{tab:speed}).
+
+\subsection{Fine-tuning the teacher on the same labels}
+\label{sec:finetuned}
+
+The obvious alternative to a frozen teacher is to fine-tune it on the few labels first. On validation,
+I gave Depth Anything V2 Small a metric output (a new last $1\times1$ convolution) and trained it with
+SILog on the same 462 or 2,312 labeled images for 6k steps; without per-image scaling it reaches 0.106
+and 0.098. The small student learns from its depth either with an L1 loss on log depth in meters
+(the teacher also gives the scale) or with the usual scale-and-shift free loss (shape only). With the
+metric loss E4 reaches 0.162 at 1\% and 0.155 at 5\%, against 0.176 and 0.170 with the frozen
+teacher ($-8\%$, $-9\%$), with no extra labels; the shape-only loss gives 0.166 and 0.155, so the
+gain comes mostly from the better teacher. The fine-tuned teacher itself (0.106) beats every student,
+even v2s with all labels (0.136): with few labels the students' advantage is size and speed
+(Table~\ref{tab:speed}), not accuracy.
 
 \subsection{Where the teacher helps: shape vs.\ scale}
 
@@ -695,9 +698,8 @@ Student v2s & $256\times192$ & 20.70M & 6.66 & 20.7\,ms \\
 Table~\ref{tab:speed} compares the models. The small student has 8$\times$ fewer parameters and
 needs 144$\times$ fewer FLOPs than the teacher at the input the teacher actually uses, and it runs
 5$\times$ faster. The speed-up is much smaller than the FLOP ratio because at batch 1 the GPU time
-of such small networks is dominated by kernel launch overhead. I also measured on the CPU, but the
-macOS build of PyTorch has no fast kernel for depthwise convolutions, so there the students were
-not faster than the teacher at the same input size; a deployment would need an optimized runtime.
+of such small networks is dominated by kernel launch overhead. On the CPU (macOS build of PyTorch, no fast depthwise kernels) the students were not faster than the
+teacher at the same input size.
 
 \subsection{Comparison with published models}
 
@@ -729,23 +731,21 @@ Fergus~\cite{eigen2015}, which used all labels. Recent large models remain far m
 %--------------------------------------------------------------------
 \section{Discussion and Limitations}
 
-\paragraph{Noise.} Most settings beyond the main comparison have a single seed. The 100\% sanity
-check showed that one seed can move AbsRel by $\sim$0.004 (2.5\%) with many labels, while with few
-labels the seed spread was smaller ($\pm$0.001--0.003). I therefore only call differences larger
-than about 3\% clear, and ran three seeds for the main claims that depend on smaller differences.
+\paragraph{Noise.} Most settings beyond the main comparison have one seed. A seed can move AbsRel
+by $\sim$0.004 (2.5\%) with many labels and by 0.001--0.003 with few, so I only call differences
+above about 3\% clear, and used three seeds where a claim rests on smaller ones.
 
-\paragraph{Hyperparameters.} The sweeps change one value at a time, at 1\% labels and with one seed, so
-they do not show interactions, and the best teacher weight may differ at other budgets. I did
-not vary the batch size, the share of labeled images in a batch or the length of the teacher ramp.
+\paragraph{Hyperparameters.} The sweeps change one value at a time, at 1\% labels and with one seed,
+so they do not show interactions. I did not vary the batch size, the share of labeled images in a
+batch or the teacher ramp.
 
 \paragraph{Selection on validation.} The test set was used once, but the recipes compared on it were
 chosen from many validation runs. The best setting per budget in Table~\ref{tab:test} is thus
 slightly optimistic; the plain E1 vs.\ E4 comparison, fixed in the proposal, is not.
 
-\paragraph{One dataset and one teacher.} All results are on indoor NYU images, and the main results
-use a single teacher (the larger teachers were tried on validation only).
-The conclusions about scale may change outdoors, where depth ranges are larger and the teacher's
-weakness at far distances matters more.
+\paragraph{One dataset.} All results are on indoor NYU images, with Depth Anything V2 as the teacher
+(other teachers on validation only). The conclusions about scale may change outdoors, where depth
+ranges are larger and the teacher is weaker far away.
 
 %--------------------------------------------------------------------
 \section{Conclusion}
@@ -760,14 +760,12 @@ the shape of the depth map, while the metric scale must come from the labels. Th
 teacher falls as labels are added, and a constant teacher weight eventually hurts; letting the
 teacher fade out and keeping it off labeled images avoids this.
 
-\paragraph{Future work.} Four directions follow from the analysis. (1) A budget-aware schedule
-that keeps the teacher on labeled images when labels are very few and turns it off when they are
-many, instead of choosing one recipe by hand. (2) Better scale: since the scale comes only from the
-labels, a scale estimated from few labels per scene, or the teacher's own metric variant, could
-target the error that the teacher cannot fix. (3) A teacher loss in depth rather than inverse depth,
-or weighted toward far pixels, to remove the loss beyond 6\,m. (4) Larger students: on
-validation they still gain from the teacher, though less, and a 21M student with 5\% labels beats the
-small student with all labels; this should be confirmed on the test set with several seeds.
+\paragraph{Future work.} (1) A budget-aware schedule that keeps the teacher on labeled images when
+labels are very few and turns it off when they are many. (2) Better scale, the error the teacher
+cannot fix: a teacher fine-tuned on the same labels already helps on validation
+(Section~\ref{sec:finetuned}) and should be checked on the test set. (3) A teacher loss in depth
+rather than inverse depth, to remove the loss beyond 6\,m. (4) Larger students, confirmed on the test
+set with several seeds.
 
 %--------------------------------------------------------------------
 \section*{Code and Acknowledgements}

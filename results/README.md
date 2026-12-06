@@ -293,6 +293,62 @@ Change from E1 at the same budget (best AbsRel):
   depends on picking the best checkpoint on validation. The best recipe has no such gap (best step =
   last step for v2s, ≤ 0.004 for b3).
 
+### `v2s_best_5_tbase`, `v2s_e4_1_5_tbase`: v2s with the Base teacher (validation only)
+
+The same v2s runs as above with Depth Anything V2 Base (97.5M) instead of Small as the teacher; only
+`--teacher` changes. One seed. Cells show best (final) AbsRel.
+
+| Labeled | Recipe | Small teacher | Base teacher | Folders (Small, Base) |
+|---|---|---|---|---|
+| 1% | E4 | 0.161 (0.176) | 0.162 (0.207) | `v2s_e4_1_5_tsmall`, `v2s_e4_1_5_tbase` |
+| 5% | E4 | 0.151 (0.161) | 0.151 (0.160) | `v2s_e4_1_5_tsmall`, `v2s_e4_1_5_tbase` |
+| 5% | Best recipe | 0.142 (0.142) | 0.142 (0.142) | `v2s_best_5`, `v2s_best_5_tbase` |
+
+- **The Base teacher gives v2s nothing.** Every best AbsRel is within 0.001 of the Small teacher's;
+  with the best recipe RMSE and δ1 are slightly better (0.558 and 0.812 against 0.568 and 0.806), well
+  within one seed. This repeats the finding for the small student (`teacher_base_1_5`), although the
+  Base teacher itself is better (aligned reference 0.106 against 0.110).
+- **Plain E4 at 1% is unstable with the Base teacher too:** the best step is 12k (0.162), and the last
+  step jumps to 0.207.
+- Since there is no gain, no Base-teacher student is released (see `hf_nc/` and
+  `docs/official_runs.md`).
+
+### `finetuned`: the teacher fine-tuned on the same labels (validation only)
+
+Depth Anything V2 Small is first fine-tuned to metric depth on the same labeled images as the student
+(`scripts/finetune_teacher.py`: new last 1×1 conv with a sigmoid × 10 m, SILog, 6k steps, batch 4,
+input 392×518, lr 5e-5, encoder ×0.1; the step with the lowest validation AbsRel is kept). Its depth
+in meters is then the teacher for E4. `ftm_*` compares log depth in meters (`--teacher-metric`), so
+the teacher also sets the scale; `fts_*` keeps the usual scale-and-shift free loss. One seed.
+
+**The fine-tuned teacher itself** (`finetune_teacher/`, its own input size 392×518, no per-image
+scaling):
+
+| Labeled | AbsRel ↓ | RMSE ↓ | δ1 ↑ | δ2 ↑ | δ3 ↑ | log10 ↓ | Best step | Minutes (A100) |
+|---|---|---|---|---|---|---|---|---|
+| 1% (462) | 0.106 | 0.414 | 0.903 | 0.983 | 0.995 | 0.045 | 2,500 | 9 |
+| 5% (2,312) | 0.098 | 0.400 | 0.924 | 0.984 | 0.995 | 0.041 | 6,000 | 9 |
+
+**Students from it** (small student, best (final) AbsRel):
+
+| Labeled | Frozen teacher (E4) | `ftm`: metric loss | `fts`: shape-only loss | E1 (no teacher) | Best recipe, frozen teacher |
+|---|---|---|---|---|---|
+| 1% | 0.176 (0.181) | **0.162** (0.162) | 0.166 (0.170) | 0.199 | – |
+| 5% | 0.170 (0.172) | **0.155** (0.155) | **0.155** (0.157) | 0.166 | 0.159 (0.161) |
+
+- **A fine-tuned teacher is a better teacher.** Without any extra labels, E4 improves by 8% at 1%
+  (0.176 → 0.162) and 9% at 5% (0.170 → 0.155). At 5% plain E4 is now better than E1 (0.166), where
+  it was worse with the frozen teacher, and at least as good as the best 5% recipe (0.159, within one
+  seed).
+- **The loss matters less than the teacher.** At 5% the metric and the shape-only loss give the same
+  result; at 1% the metric loss is 2.5% better and trains more smoothly (its best step is the last,
+  while `fts_1` peaks at 12k).
+- **The fine-tuned teacher is far better than any student:** 0.106 with 462 labels, against 0.136 for
+  v2s trained on all 46,248 labels. The students' advantage is size and speed (24.8M and 45 ms for the
+  teacher, 3.15M and 8.5 ms for the small student), not accuracy, and the gap between teacher and
+  student (0.106 vs 0.162) is the next thing to close.
+- Student scale stays at ×0.95–0.99 with both losses.
+
 ### Fighting overfitting: EMA, strong augmentation, extra images, teacher decay at 1% (validation only)
 
 Run after the test set, decided on validation and not evaluated on the test set. Each run changes
@@ -683,6 +739,13 @@ its step for each seed); **final** = the last step. δ1–δ3: share of pixels w
 | `v2s_best_5` | 5% (2,312) | E4 semi_edge + decay + GT mask + strong aug | v2s | 24k | 1 | 0.142 | 0.568 | 0.806 | 0.958 | 0.989 | 0.062 | 24k | 0.142 | 0.568 | 0.806 |
 | `v2s_e1_1_5` | 1% (462) | E1 gt | v2s | 24k | 1 | 0.175 | 0.644 | 0.744 | 0.939 | 0.982 | 0.073 | 12k | 0.178 | 0.640 | 0.739 |
 | `v2s_e1_1_5` | 5% (2,312) | E1 gt | v2s | 24k | 1 | 0.145 | 0.562 | 0.812 | 0.956 | 0.986 | 0.061 | 18k | 0.146 | 0.565 | 0.808 |
+| `ftm_1` | 1% (462) | E4 semi_edge, fine-tuned teacher, metric loss | small | 24k | 1 | 0.162 | 0.630 | 0.747 | 0.946 | 0.986 | 0.071 | 24k | 0.162 | 0.630 | 0.747 |
+| `fts_1` | 1% (462) | E4 semi_edge, fine-tuned teacher, shape-only loss | small | 24k | 1 | 0.166 | 0.652 | 0.729 | 0.934 | 0.985 | 0.074 | 12k | 0.170 | 0.653 | 0.731 |
+| `ftm_5` | 5% (2,312) | E4 semi_edge, fine-tuned teacher, metric loss | small | 24k | 1 | 0.155 | 0.607 | 0.775 | 0.949 | 0.987 | 0.067 | 21k | 0.155 | 0.608 | 0.774 |
+| `fts_5` | 5% (2,312) | E4 semi_edge, fine-tuned teacher, shape-only loss | small | 24k | 1 | 0.155 | 0.613 | 0.773 | 0.949 | 0.987 | 0.067 | 18k | 0.157 | 0.620 | 0.769 |
+| `v2s_best_5_tbase` | 5% (2,312) | E4 semi_edge + decay + GT mask + strong aug, Base teacher | v2s | 24k | 1 | 0.142 | 0.558 | 0.812 | 0.959 | 0.989 | 0.061 | 24k | 0.142 | 0.558 | 0.812 |
+| `v2s_e4_1_5_tbase` | 1% (462) | E4 semi_edge, Base teacher | v2s | 24k | 1 | 0.162 | 0.658 | 0.762 | 0.932 | 0.974 | 0.072 | 12k | 0.207 | 0.816 | 0.705 |
+| `v2s_e4_1_5_tbase` | 5% (2,312) | E4 semi_edge, Base teacher | v2s | 24k | 1 | 0.151 | 0.635 | 0.788 | 0.943 | 0.978 | 0.067 | 21k | 0.160 | 0.622 | 0.793 |
 
 ---
 

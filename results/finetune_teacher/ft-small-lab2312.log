@@ -1,0 +1,68 @@
+  50688 images in 249 rooms -> 25 rooms held out for validation; pool 46248, val 1000
+Device: cuda | ft-small-lab2312: 2312 labeled of 46248, validation 1000, input 392x518, 6000 steps
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/287 [00:00<?, ?it/s]Loading weights: 100%|██████████| 287/287 [00:00<00:00, 6327.88it/s]
+
+[1/3] Labeled and validation images
+
+[2/3] Fine-tuning
+    ~12 min of training
+    step   250  train SILog 0.331  | val AbsRel 0.139  RMSE 0.535  d1 0.854
+    step   500  train SILog 0.156  | val AbsRel 0.196  RMSE 0.745  d1 0.737
+    step   750  train SILog 0.144  | val AbsRel 0.129  RMSE 0.523  d1 0.874
+    step  1000  train SILog 0.132  | val AbsRel 0.121  RMSE 0.469  d1 0.879
+    step  1250  train SILog 0.125  | val AbsRel 0.112  RMSE 0.448  d1 0.895
+    step  1500  train SILog 0.117  | val AbsRel 0.113  RMSE 0.463  d1 0.888
+    step  1750  train SILog 0.112  | val AbsRel 0.115  RMSE 0.448  d1 0.898
+    step  2000  train SILog 0.109  | val AbsRel 0.116  RMSE 0.467  d1 0.894
+    step  2250  train SILog 0.105  | val AbsRel 0.104  RMSE 0.430  d1 0.904
+    step  2500  train SILog 0.099  | val AbsRel 0.106  RMSE 0.435  d1 0.904
+    step  2750  train SILog 0.096  | val AbsRel 0.104  RMSE 0.421  d1 0.915
+    step  3000  train SILog 0.091  | val AbsRel 0.108  RMSE 0.432  d1 0.909
+    step  3250  train SILog 0.088  | val AbsRel 0.104  RMSE 0.419  d1 0.909
+    step  3500  train SILog 0.083  | val AbsRel 0.105  RMSE 0.425  d1 0.915
+    step  3750  train SILog 0.082  | val AbsRel 0.103  RMSE 0.403  d1 0.920
+    step  4000  train SILog 0.078  | val AbsRel 0.104  RMSE 0.418  d1 0.917
+    step  4250  train SILog 0.074  | val AbsRel 0.101  RMSE 0.412  d1 0.921
+    step  4500  train SILog 0.073  | val AbsRel 0.100  RMSE 0.404  d1 0.921
+    step  4750  train SILog 0.071  | val AbsRel 0.099  RMSE 0.403  d1 0.924
+    step  5000  train SILog 0.070  | val AbsRel 0.099  RMSE 0.405  d1 0.924
+    step  5250  train SILog 0.067  | val AbsRel 0.099  RMSE 0.404  d1 0.923
+    step  5500  train SILog 0.068  | val AbsRel 0.099  RMSE 0.400  d1 0.924
+    step  5750  train SILog 0.069  | val AbsRel 0.099  RMSE 0.401  d1 0.924
+    step  6000  train SILog 0.068  | val AbsRel 0.098  RMSE 0.400  d1 0.924
+  best: step 6000, val AbsRel 0.098, RMSE 0.400, d1 0.924
+Saved: /content/drive/MyDrive/Colab Notebooks/kd_depth_v2/results/finetune_teacher/ft-small-lab2312/report.json
+
+[3/3] Depth of every pool and validation image -> disp_ft-small-lab2312.npy in the pool cache
+  50688 images in 249 rooms -> 25 rooms held out for validation; pool 46248, val 1000
+  [pool] building rgb, depth, disp_ft-small-lab2312 for 46248 images in /content/cache/densedepth_pool46248_seed0/pool
+  teacher: ft-small-lab2312
+  [pool] 2000/46248 images (36s, ~13 min left)
+  [pool] 4000/46248 images (73s, ~13 min left)
+  [pool] 6000/46248 images (108s, ~12 min left)
+  [pool] 8000/46248 images (144s, ~11 min left)
+  [pool] 10000/46248 images (180s, ~11 min left)
+  [pool] 12000/46248 images (216s, ~10 min left)
+  [pool] 14000/46248 images (251s, ~10 min left)
+  [pool] 16000/46248 images (287s, ~9 min left)
+  [pool] 18000/46248 images (323s, ~8 min left)
+  [pool] 20000/46248 images (359s, ~8 min left)
+  [pool] 22000/46248 images (395s, ~7 min left)
+  [pool] 24000/46248 images (432s, ~7 min left)
+  [pool] 26000/46248 images (468s, ~6 min left)
+  [pool] 28000/46248 images (506s, ~5 min left)
+  [pool] 30000/46248 images (543s, ~5 min left)
+  [pool] 32000/46248 images (581s, ~4 min left)
+  [pool] 34000/46248 images (620s, ~4 min left)
+  [pool] 36000/46248 images (658s, ~3 min left)
+  [pool] 38000/46248 images (697s, ~3 min left)
+  [pool] 40000/46248 images (735s, ~2 min left)
+  [pool] 42000/46248 images (772s, ~1 min left)
+  [pool] 44000/46248 images (809s, ~1 min left)
+  [pool] 46000/46248 images (846s, ~0 min left)
+  [pool] 46248/46248 images (850s)
+  [val] building rgb, depth, disp_ft-small-lab2312 for 1000 images in /content/cache/densedepth_pool46248_seed0/val1000
+  [val] 1000/1000 images (19s)
+
+Now train students with:  scripts/fewlabel_v2.py --teacher-file ft-small-lab2312 [--teacher-metric] --labeled 2312 ...
