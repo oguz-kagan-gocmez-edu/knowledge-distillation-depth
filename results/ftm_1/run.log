@@ -1,0 +1,34 @@
+Device: cuda | 1 recipes x 1 seeds x 24000 steps
+
+[1/3] Data (validation = held-out rooms) and teacher outputs
+  50688 images in 249 rooms -> 25 rooms held out for validation; pool 46248, val 1000
+  [pool] 46248 images from cache /content/cache/densedepth_pool46248_seed0/pool
+  [val] 1000 images from cache /content/cache/densedepth_pool46248_seed0/val1000
+
+[2/3] Training: labeled [462] of 46248 images, recipes ['semi_edge']
+  -- E4 semi_edge, 462 labeled, seed 0
+Downloading: "https://download.pytorch.org/models/mobilenet_v3_large-5c1a4163.pth" to /root/.cache/torch/hub/checkpoints/mobilenet_v3_large-5c1a4163.pth
+  0%|          | 0.00/21.1M [00:00<?, ?B/s]  2%|▏         | 384k/21.1M [00:00<00:06, 3.45MB/s]  6%|▌         | 1.25M/21.1M [00:00<00:03, 6.54MB/s] 17%|█▋        | 3.62M/21.1M [00:00<00:01, 14.5MB/s] 49%|████▉     | 10.4M/21.1M [00:00<00:00, 36.0MB/s] 88%|████████▊ | 18.6M/21.1M [00:00<00:00, 53.8MB/s]100%|██████████| 21.1M/21.1M [00:00<00:00, 40.7MB/s]
+    ~55 min left for this run
+    step  3000  gt 0.243  teacher 0.239  edge 0.083  w_t 0.42  | val AbsRel 0.204  SILog 0.221  d1 0.639  scale x0.96
+    step  6000  gt 0.128  teacher 0.130  edge 0.042  w_t 0.83  | val AbsRel 0.190  SILog 0.200  d1 0.673  scale x0.95
+    step  9000  gt 0.101  teacher 0.095  edge 0.037  w_t 1.00  | val AbsRel 0.179  SILog 0.189  d1 0.719  scale x1.00
+    step 12000  gt 0.082  teacher 0.074  edge 0.034  w_t 1.00  | val AbsRel 0.167  SILog 0.182  d1 0.746  scale x0.98
+    step 15000  gt 0.071  teacher 0.063  edge 0.032  w_t 1.00  | val AbsRel 0.166  SILog 0.181  d1 0.739  scale x0.95
+    step 18000  gt 0.064  teacher 0.056  edge 0.031  w_t 1.00  | val AbsRel 0.163  SILog 0.177  d1 0.742  scale x0.95
+    step 21000  gt 0.061  teacher 0.053  edge 0.030  w_t 1.00  | val AbsRel 0.162  SILog 0.176  d1 0.744  scale x0.95
+    step 24000  gt 0.059  teacher 0.051  edge 0.030  w_t 1.00  | val AbsRel 0.162  SILog 0.176  d1 0.747  scale x0.95
+
+[3/3] Summary
+---------------------------------------------------------------------------------------------
+FEW-LABEL TEST  (validation: 1000 images from held-out rooms, best checkpoint; last = AbsRel at the final step)
+---------------------------------------------------------------------------------------------
+Labeled       Recipe            AbsRel    RMSE  d<1.25     vs gt  scale  best@           last
+462 (0.999%)  E4 semi_edge       0.162   0.630   0.747            x0.95  24000          0.162
+---------------------------------------------------------------------------------------------
+Reference     constant depth     0.402   1.345   0.343
+Reference     teacher (opt.)     0.071   0.336   0.941
+Reference     teacher as is      0.106   0.414   0.903
+---------------------------------------------------------------------------------------------
+Note: one seed only. Differences below ~3% may be noise; use --seeds 0,1,2 to check.
+Saved: /content/drive/MyDrive/Colab Notebooks/kd_depth_v2/results/ftm_1/report.json and /content/drive/MyDrive/Colab Notebooks/kd_depth_v2/results/ftm_1/examples.png
