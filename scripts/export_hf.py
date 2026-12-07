@@ -49,11 +49,12 @@ def load_modeling():
 
 def infer_size(state):
     """The student size from the weights: the encoder's first conv width and depth tell them apart."""
-    for size in Student.SIZES:
+    for size in Student.HF_SIZES:
         ref = Student(size, pretrained=False).state_dict()
         if ref.keys() == state.keys() and all(ref[k].shape == state[k].shape for k in ref):
             return size
-    raise SystemExit("weights do not match any student size")
+    raise SystemExit("weights do not match any student the Hugging Face loader knows "
+                     f"({', '.join(Student.HF_SIZES)}); timm students such as tinyvit are not exported")
 
 
 def teacher_of(done):

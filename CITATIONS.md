@@ -12,6 +12,8 @@ models, libraries, datasets and methods, which must be cited in the report.
   A. Howard et al., "Searching for MobileNetV3", ICCV 2019.
 - **EfficientNet-B0** encoder (ImageNet weights from `torchvision`).
   M. Tan and Q. V. Le, "EfficientNet", ICML 2019.
+- **TinyViT-5M** encoder of the `tinyvit` student (ImageNet weights from `timm`).
+  K. Wu et al., "TinyViT: Fast pretraining distillation for small vision transformers", ECCV 2022.
 
 ## Data
 
@@ -32,5 +34,7 @@ models, libraries, datasets and methods, which must be cited in the report.
   semantic segmentation", CVPR 2019 (arXiv:1903.04197).
 
 ## Libraries
+
+- **timm** (PyTorch Image Models), R. Wightman, https://github.com/huggingface/pytorch-image-models
 
 PyTorch, torchvision, Hugging Face `transformers` and `datasets`, NumPy, Pillow, Matplotlib.

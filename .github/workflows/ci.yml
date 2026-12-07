@@ -34,7 +34,7 @@ jobs:
       - name: Install CPU-only PyTorch
         run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
       - name: Install package
-        run: pip install -e . pytest
+        run: pip install -e ".[vit]" pytest
       - name: Unit tests
         run: make test PY=python
       - name: Smoke test
