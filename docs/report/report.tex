@@ -90,6 +90,7 @@ models on the standard test set only once, at the end. My main findings are:
   \item Larger students gain less from the teacher (on validation, $-8\%$ instead of $-11\%$ at
         1\% for a 21M student), but a 21M student with 5\% labels and the teacher beats the
         3.15M student trained on all labels.
+  \item A teacher fine-tuned on the same labels helps 8--9\% more; a feature loss adds little.
   \item The 3.15M student needs 144$\times$ fewer FLOPs than the teacher and runs in 8.5\,ms.
 \end{itemize}
 All code, run logs and results are public.\footnote{\url{https://github.com/oguz-kagan-gocmez-edu/knowledge-distillation-depth}}
@@ -121,7 +122,9 @@ into a mobile one, with all labels available. Hu et al.~\cite{hu2021kd} distille
 teacher into a 1.7M MobileNetV2 student on NYU and added unlabeled ScanNet images, again with all
 NYU labels. Distill Any Depth~\cite{he2025distill} and ZipDepth~\cite{tosi2026zipdepth} distill a
 foundation model with scale-and-shift-invariant and gradient losses, as I do, but into
-relative-depth students trained without any real depth (ZipDepth on 14.1M images). My work looks at
+relative-depth students trained without any real depth (ZipDepth on 14.1M images). DepthART~\cite{xue2026depthart}
+(6--33M) and Huang and Chen~\cite{huang2026light} (14--21M) distill Depth Anything into small students
+for NYU, but with a fixed label set. My work looks at
 the other end: a very small metric student, one dataset, a single GPU and only a few labeled images.
 To my knowledge, no earlier work measures how much a depth foundation model helps a small metric
 student as the share of labels drops from 100\% to 1\%.
@@ -294,16 +297,11 @@ alignment~\cite{yang2024dav2}. This is an optimistic upper bound: no student can
 real depth it does not have. On validation the same reference gives 0.110, most likely because the
 cached teacher output is at $256\times192$, there is no crop and the held-out rooms are harder.
 
-\subsection{Preliminary result: with all labels the teacher does not help}
-
-Before the main study I ran a short feasibility test on 2,000 fully labeled images: the student
-trained with the teacher (AbsRel 0.204) was no better than without it (0.202). The NYU training
-depth maps are already filled, so with full labels the teacher repeats information the student has.
-This result moved the project to the few-label setting.
-
 \subsection{Main result: the effect of the teacher by label budget}
 
-Figure~\ref{fig:budget} and Table~\ref{tab:test} show the main comparison on the test set.
+A first feasibility test on 2,000 fully labeled images showed no gain from the teacher (AbsRel 0.204
+against 0.202), which moved the project to few labels. Figure~\ref{fig:budget} and
+Table~\ref{tab:test} show the main comparison on the test set.
 
 \begin{figure}[t]
   \centering
@@ -475,12 +473,9 @@ training budget. $5\cdot10^{-4}$ and $10^{-3}$ are equally good. $2\cdot10^{-4}$
 longer run would probably not change this, but I did not test it. The teacher's gain is about the same at all
 three ($-13\%$, $-10\%$, $-11\%$): it does not come from a badly tuned baseline.
 
-\paragraph{Regularization.} Since E1 memorizes at 1\%, I also tried the usual remedies on both
-recipes. Augmentation helps a little (about 2\%), stronger weight decay does nothing for E1 and
-changes E4 by 2\%, within the noise (the network is mostly batch-normalized, so the scale of its weights barely
-matters), and dropout makes E4 worse. None of them comes close to the teacher's gain, and the gain
-stays the same with augmentation or weight decay, so they add to the teacher rather than
-replace it.
+\paragraph{Regularization.} Against E1's memorization the usual remedies help by at most 2\%
+(augmentation; weight decay barely matters in a batch-normalized network), and dropout hurts E4.
+The teacher's gain stays the same with them, so they add to it rather than replace it.
 
 I kept the defaults, which are within noise of the best value for the teacher weight, the
 edge weight and the learning rate. These three sweeps were run after the test evaluation and did
@@ -723,10 +718,9 @@ RMSE is averaged differ (mine is the mean of per-image RMSE).}
 \label{tab:published}
 \end{table}
 
-Table~\ref{tab:published} places the student among published results on the same test set. With
-all labels it is in the range of full-size models from 2015--2016, ahead of FastDepth, which has a
-similar size. With only 1\% of the labels and the teacher it is still close to Eigen \&
-Fergus~\cite{eigen2015}, which used all labels. Recent large models remain far more accurate.
+With all labels the student is in the range of full-size models from 2015--2016 and ahead of
+FastDepth, of similar size (Table~\ref{tab:published}); with 1\% of the labels and the teacher it is
+still close to Eigen \& Fergus~\cite{eigen2015}. Recent large models remain far more accurate.
 
 %--------------------------------------------------------------------
 \section{Discussion and Limitations}
@@ -743,9 +737,8 @@ batch or the teacher ramp.
 chosen from many validation runs. The best setting per budget in Table~\ref{tab:test} is thus
 slightly optimistic; the plain E1 vs.\ E4 comparison, fixed in the proposal, is not.
 
-\paragraph{One dataset.} All results are on indoor NYU images, with Depth Anything V2 as the teacher
-(other teachers on validation only). The conclusions about scale may change outdoors, where depth
-ranges are larger and the teacher is weaker far away.
+\paragraph{One dataset.} All results are on indoor NYU images with Depth Anything V2 teachers. The
+conclusions about scale may change outdoors, where depths are larger and the teacher is weaker far away.
 
 %--------------------------------------------------------------------
 \section{Conclusion}
@@ -824,6 +817,17 @@ ZipDepth: Bringing lightweight zero-shot monocular depth anywhere, on any device
 J.~Hu, C.~Fan, H.~Jiang, X.~Guo, Y.~Gao, X.~Lu, and T.~L.~Lam.
 Boosting light-weight depth estimation via knowledge distillation.
 arXiv:2105.06143, 2021.
+
+\bibitem{xue2026depthart}
+F.~Xue, W.~Chen, M.~Zhao, G.~Zhong, A.~Ming, H.~Wang, D.~Lei, Z.~Lin, H.~Zhang, and N.~Sebe.
+DepthART: Scaling foundation monocular depth to tiny models.
+In \emph{ACM Multimedia}, 2026. arXiv:2607.17099.
+
+\bibitem{huang2026light}
+J.~Huang and Y.~Chen.
+Lightweight monocular depth estimation with Depth Anything for real-time deployment on
+resource-constrained platforms.
+\emph{Sensors}, 26(22):7121, 2026.
 
 \bibitem{he2025distill}
 X.~He, D.~Guo, H.~Li, R.~Li, Y.~Cui, and C.~Zhang.
