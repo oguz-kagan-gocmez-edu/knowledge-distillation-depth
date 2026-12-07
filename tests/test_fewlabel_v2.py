@@ -573,3 +573,45 @@ def test_finetuned_teacher_feeds_students(tmp_path):
     bad = subprocess.run([sys.executable, str(SCRIPT), *BASE, "--cache-dir", str(tmp_path / "cache"),
                           "--out", str(tmp_path / "x"), "--teacher-metric"], capture_output=True, text=True)
     assert bad.returncode != 0 and "--teacher-file" in bad.stderr + bad.stdout
+
+
+def test_vit_student_builds_and_gives_decoder_features():
+    pytest.importorskip("timm")
+    from kd_depth.core import NODES, H, Student, W
+    m = Student("tinyvit", pretrained=False).eval()
+    assert abs(sum(p.numel() for p in m.parameters()) / 1e6 - 5.19) < 0.01
+    x = torch.rand(2, 3, H, W)
+    with torch.no_grad():
+        depth, feat = m(x, features=True)
+        assert depth.shape == (2, H, W) and torch.equal(depth, m(x))
+    assert tuple(feat.shape[-2:]) == NODES                         # works with --lambda-f
+    parts = ("enc.net.", "bottleneck.", "ups.", "head.", "mean", "std")
+    assert all(k.startswith(parts) for k in m.state_dict())
+
+
+def test_vit_student_trains_and_resumes(tmp_path):
+    pytest.importorskip("timm")
+    opts = ("--student", "tinyvit", "--recipes", "gt,semi_edge", "--lambda-f", "1")
+    run(tmp_path, "--out", str(tmp_path / "a"), "--ckpt-dir", str(tmp_path / "ck_a"), *opts)
+    run(tmp_path, "--out", str(tmp_path / "b"), "--ckpt-dir", str(tmp_path / "ck_b"), *opts,
+        "--stop-after", "5")
+    run(tmp_path, "--out", str(tmp_path / "b"), "--ckpt-dir", str(tmp_path / "ck_b"), *opts)
+    a, b = results(tmp_path / "a"), results(tmp_path / "b")
+    assert a.keys() == b.keys() == {"8/gt", "8/semi_edge"}                     # E4 with --lambda-f runs too
+    # TinyViT is not bit-for-bit reproducible on the CPU: two uninterrupted E1 runs already differ by
+    # ~5e-6, and with the teacher terms the random-init student grows that to ~3e-4 in 8 steps. Resuming is
+    # checked bit for bit on the torchvision students; here E1 is compared with a tolerance.
+    ha, hb = a["8/gt"]["runs"][0]["history"], b["8/gt"]["runs"][0]["history"]
+    assert [m["step"] for m in ha] == [m["step"] for m in hb]
+    assert all(abs(x["AbsRel"] - y["AbsRel"]) < 1e-4 for x, y in zip(ha, hb))
+
+
+def test_export_refuses_timm_students(tmp_path):
+    pytest.importorskip("timm")
+    spec = importlib.util.spec_from_file_location("export_hf", ROOT / "scripts" / "export_hf.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    from kd_depth.core import Student
+    assert mod.infer_size(Student("base", pretrained=False).state_dict()) == "base"
+    with pytest.raises(SystemExit, match="timm students"):
+        mod.infer_size(Student("tinyvit", pretrained=False).state_dict())

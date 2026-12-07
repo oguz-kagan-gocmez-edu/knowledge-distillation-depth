@@ -63,6 +63,7 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `hp_le_1` | E4 at 1% with edge weight λ_e 1 instead of 0.5; validation only | 24k | 1 | 0.5 | done: 0.179 (λ_e 0.5: 0.177) |
 | `feat5_1_5`, `feat20_1_5` | E4 at 1% and 5% with feature distillation (`--lambda-f` 5 and 20); validation only | 24k | 4 | 2–3 (+ one teacher pass) | done: 0.175 and 0.177 at 1%, 0.169 and 0.165 at 5% (E4: 0.176, 0.170) |
 | `feat20_5_seeds` | `feat20_1_5` at 5% with seeds 1 and 2; validation only | 24k | 2 | 1 | done: 0.166 ± 0.001 over seeds 0–2 |
+| `tinyvit_1_5`, `base_5` | E1 and E4 at 1% and 5% with a vision transformer student (TinyViT-5M, 5.2M), and E1 and E4 at 5% with the base student (EfficientNet-B0, 4.2M); validation only | 24k | 6 | 3–4 | to run |
 | `finetuned` | the teacher fine-tuned to metric depth on the same 1% and 5% labels (`scripts/finetune_teacher.py`), then E4 from it with the teacher in meters (`ftm_*`) or shape only (`fts_*`); validation only | 6k + 24k | 2 + 4 | 3–4 (+ two passes over the pool) | done: `ftm` 0.162 and 0.155, `fts` 0.166 and 0.155 (E4: 0.176, 0.170) |
 | `tbase_v2s` | the v2s student with the Base teacher: the best 5% recipe (`v2s_best_5_tbase`) and E4 at 1% and 5% (`v2s_e4_1_5_tbase`); validation only | 24k | 3 | 2.5–3 | done: best recipe 0.142, E4 0.162 and 0.151 (Small teacher: 0.142, 0.161, 0.151); not released |
 | `reg_1_aug` | E1 vs E4 at 1% with `--aug` (random zoom-in crop with depth divided by the zoom, color jitter) | 24k | 2 | 1 | done |
@@ -334,3 +335,17 @@ best 5% recipe, and 0.162 and 0.151 with E4 at 1% and 5%: the same as with the S
 scaling). A larger student does not change the earlier finding that a larger teacher does not help.
 `hf_nc/` and the license check in `scripts/export_hf.py` stay, in case a Base or Large student is
 ever released.
+
+**Why `tinyvit_1_5` and `base_5`:** every student so far is a CNN, while the teacher is a ViT. Feature
+imitation from a ViT into a CNN is known to be hard (DisDepth), but our teacher term uses only the
+teacher's depth map, so the question is whether a ViT student gains more from the same teacher. The
+`tinyvit` student puts TinyViT-5M (ImageNet weights from timm) under the same depthwise-separable
+decoder; its first feature map is at stride 4, so the decoder's stride-2 block has no skip connection.
+It has 5.19M parameters and 3.34 GFLOPs at 256×192, against 4.23M and 1.08 GFLOPs for the base
+student, and runs about as fast on an M4 Pro GPU (8.4 ms against 9.2 ms; `measure_speed.py`).
+The comparison is with the base student, the CNN of about the same size: at 1% its E1 and E4 are
+0.190 and 0.174 (`students_1_base`, seed 0); `base_5` adds the same two recipes at 5%, which were
+never run with it. Seed 0, decided on validation. TinyViT needs `timm` (the notebook installs it if
+Colab lacks it). It is not bit-for-bit reproducible on the CPU, so its resume test uses a tolerance,
+and it is not part of the Hugging Face release, whose loader needs only torchvision.
+`RUN_NAME = "vit_1_5"` in the notebook runs both presets.

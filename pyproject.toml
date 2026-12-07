@@ -21,6 +21,7 @@ dependencies = [
 
 [project.optional-dependencies]
 hf = ["datasets"]          # only for streaming NYU from Hugging Face (scripts/feasibility.py --source hf)
+vit = ["timm"]            # only for the tinyvit student (--student tinyvit)
 dev = ["ruff", "pytest"]
 
 [tool.setuptools.packages.find]

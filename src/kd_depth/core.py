@@ -377,16 +377,50 @@ def dwsep(cin, cout):
     )
 
 
+class TimmEncoder(nn.Module):
+    """A timm backbone that returns its feature maps, for students whose encoder is not in torchvision."""
+
+    def __init__(self, name, pretrained):
+        super().__init__()
+        try:
+            import timm
+        except ImportError:
+            raise SystemExit(f"this student needs timm: pip install timm (encoder {name})") from None
+        try:
+            self.net = timm.create_model(name, pretrained=pretrained, features_only=True)
+        except Exception as e:
+            print(f"  ! could not load ImageNet weights ({e}); using random init")
+            self.net = timm.create_model(name, pretrained=False, features_only=True)
+        self.strides = list(self.net.feature_info.reduction())
+        self.channels = list(self.net.feature_info.channels())
+
+    def forward(self, x):
+        """{stride: feature map}"""
+        return dict(zip(self.strides, self.net(x)))
+
+
 class Student(nn.Module):
-    # name: (encoder, decoder width)  ->  about 1.0M / 3.2M / 4.2M / 8.1M / 11.3M / 20.7M parameters
+    # name: (encoder, decoder width)  ->  about 1.0M / 3.2M / 4.2M / 8.1M / 11.3M / 20.7M / 5.2M parameters
     SIZES = {"tiny": ("mnv3_small", 16), "small": ("mnv3_large", 32), "base": ("effnet_b0", 32),
-             "b2": ("effnet_b2", 48), "b3": ("effnet_b3", 64), "v2s": ("effnetv2_s", 64)}
+             "b2": ("effnet_b2", 48), "b3": ("effnet_b3", 64), "v2s": ("effnetv2_s", 64),
+             "tinyvit": ("tiny_vit_5m_224", 32)}
+    # encoders from timm (vision transformers); the others come from torchvision
+    TIMM = {"tiny_vit_5m_224"}
+    # sizes the standalone Hugging Face loader (hf/modeling.py) knows: torchvision only, no timm needed
+    HF_SIZES = ("tiny", "small", "base", "b2", "b3", "v2s")
 
     def __init__(self, size="small", pretrained=True, dropout=0.0):
         super().__init__()
+        backbone, w = self.SIZES[size]
+        if backbone in self.TIMM:
+            taps = self._timm_encoder(backbone, pretrained)
+        else:
+            taps = self._torchvision_encoder(backbone, pretrained)
+        self._decoder(taps, w, dropout)
+
+    def _torchvision_encoder(self, backbone, pretrained):
         from torchvision import models
 
-        backbone, w = self.SIZES[size]
         build, weights_enum = {
             "mnv3_small": (models.mobilenet_v3_small, models.MobileNet_V3_Small_Weights),
             "mnv3_large": (models.mobilenet_v3_large, models.MobileNet_V3_Large_Weights),
@@ -410,15 +444,25 @@ class Student(nn.Module):
                 x = layer(x)
                 taps[H // x.shape[2]] = (i, x.shape[1])
         self.tap_idx = {taps[s][0]: s for s in (2, 4, 8, 16)}
+        return {s: c for s, (_, c) in taps.items()}
 
+    def _timm_encoder(self, backbone, pretrained):
+        """A vision transformer encoder. Its first feature map is at stride 4, so the decoder's
+        stride-2 block gets no skip connection."""
+        self.enc = TimmEncoder(backbone, pretrained)
+        self.tap_idx = None
+        return dict(zip(self.enc.strides, self.enc.channels))
+
+    def _decoder(self, taps, w, dropout):
+        """taps: {stride: channels} of the encoder's feature maps (stride 32 and up to 16, 8, 4, 2)."""
         widths = {32: 4 * w, 16: 4 * w, 8: 2 * w, 4: 2 * w, 2: w, 1: w}
         self.bottleneck = nn.Sequential(
-            nn.Conv2d(taps[32][1], widths[32], 1, bias=False),
+            nn.Conv2d(taps[32], widths[32], 1, bias=False),
             nn.BatchNorm2d(widths[32]), nn.ReLU(inplace=True))
         self.ups = nn.ModuleList()
         cin = widths[32]
         for s in (16, 8, 4, 2):
-            self.ups.append(dwsep(cin + taps[s][1], widths[s]))
+            self.ups.append(dwsep(cin + taps.get(s, 0), widths[s]))
             cin = widths[s]
         # no parameters, so weights saved with or without dropout load into either model
         self.drop = nn.Dropout2d(dropout) if dropout > 0 else nn.Identity()
@@ -430,16 +474,24 @@ class Student(nn.Module):
         """Depth in meters (B, H, W); with features=True also the decoder features at stride 16."""
         size = x.shape[-2:]
         x = (x - self.mean) / self.std
-        skips = {}
-        for i, layer in enumerate(self.enc):
-            x = layer(x)
-            if i in self.tap_idx:
-                skips[self.tap_idx[i]] = x
+        if self.tap_idx is None:                             # timm encoder
+            skips = self.enc(x)
+            x = skips.pop(32)
+        else:
+            skips = {}
+            for i, layer in enumerate(self.enc):
+                x = layer(x)
+                if i in self.tap_idx:
+                    skips[self.tap_idx[i]] = x
         y = self.bottleneck(x)
         feat16 = None
         for s, up in zip((16, 8, 4, 2), self.ups):
-            y = F.interpolate(y, size=skips[s].shape[-2:], mode="bilinear", align_corners=False)
-            y = up(torch.cat([y, skips[s]], 1))
+            if s in skips:
+                y = F.interpolate(y, size=skips[s].shape[-2:], mode="bilinear", align_corners=False)
+                y = up(torch.cat([y, skips[s]], 1))
+            else:                                            # no encoder map at this stride
+                y = up(F.interpolate(y, size=(size[0] // s, size[1] // s), mode="bilinear",
+                                     align_corners=False))
             if s == 16:
                 feat16 = y
         y = F.interpolate(y, size=size, mode="bilinear", align_corners=False)
