@@ -132,12 +132,15 @@ student size, parameter count and validation metrics.
 
 ## License and terms
 
-- These weights and the code are released under the MIT license.
-- Inherited terms:
-  - **Teacher:** Depth Anything V2 Small, Apache-2.0. Its outputs were the training targets.
-  - **Data:** NYU Depth V2 (Silberman et al.), in the commonly used DenseDepth copy of the
-    training set. Follow the dataset's terms; it is intended for research.
+- These weights and the code are released under the MIT license (`LICENSE`).
+- The MIT license covers this work only. The data and weights it was built from keep their own
+  terms, so check them before any commercial use:
+  - **Teacher:** Depth Anything V2 Small, Apache-2.0. It was not modified or redistributed; its
+    relative depth on the training images was the training target.
+  - **Data:** NYU Depth V2 (Silberman et al.), in the DenseDepth copy of the training set
+    (Alhashim and Wonka). The dataset has no explicit license and is intended for research.
   - **ImageNet initialization:** the backbone starts from the torchvision ImageNet weights.
+    ImageNet's terms of access limit the images to non-commercial research.
   - `v2s-100pct` was trained without any teacher.
 - The Base and Large Depth Anything V2 teachers (CC-BY-NC-4.0) were **not** used for these weights.
 
@@ -157,6 +160,12 @@ If you use these models, please cite the works they build on:
   author    = {Silberman, Nathan and Hoiem, Derek and Kohli, Pushmeet and Fergus, Rob},
   booktitle = {ECCV},
   year      = {2012}
+}
+@article{alhashim2018densedepth,
+  title     = {High Quality Monocular Depth Estimation via Transfer Learning},
+  author    = {Alhashim, Ibraheem and Wonka, Peter},
+  journal   = {arXiv:1812.11941},
+  year      = {2018}
 }
 @inproceedings{howard2019mobilenetv3,
   title     = {Searching for {MobileNetV3}},

@@ -86,5 +86,5 @@ def test_base_teacher_students_need_the_nc_card(tmp_path, monkeypatch):
         export.main(["--out", str(out), "--card", "nc", "--model", f"tiny-mit={mit}"])
     mit_out = tmp_path / "mit_export"
     export.main(["--out", str(mit_out), "--model", f"tiny-mit={mit}"])
-    assert not (mit_out / "LICENSE").exists()
+    assert (mit_out / "LICENSE").read_text().startswith("MIT License")       # MIT needs its notice too
     assert "license: mit" in (mit_out / "README.md").read_text()
