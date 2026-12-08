@@ -400,12 +400,14 @@ class TimmEncoder(nn.Module):
 
 
 class Student(nn.Module):
-    # name: (encoder, decoder width)  ->  about 1.0M / 3.2M / 4.2M / 8.1M / 11.3M / 20.7M / 5.2M parameters
+    # name: (encoder, decoder width)  ->  about 1.0M / 3.2M / 4.2M / 8.1M / 11.3M / 20.7M parameters for
+    # the CNNs, and 5.2M / 10.9M / 4.6M for tinyvit / tinyvit11 / mvitv2 (MobileViTv2-1.0)
     SIZES = {"tiny": ("mnv3_small", 16), "small": ("mnv3_large", 32), "base": ("effnet_b0", 32),
              "b2": ("effnet_b2", 48), "b3": ("effnet_b3", 64), "v2s": ("effnetv2_s", 64),
-             "tinyvit": ("tiny_vit_5m_224", 32)}
+             "tinyvit": ("tiny_vit_5m_224", 32), "tinyvit11": ("tiny_vit_11m_224", 64),
+             "mvitv2": ("mobilevitv2_100", 32)}
     # encoders from timm (vision transformers); the others come from torchvision
-    TIMM = {"tiny_vit_5m_224"}
+    TIMM = {"tiny_vit_5m_224", "tiny_vit_11m_224", "mobilevitv2_100"}
     # sizes the standalone Hugging Face loader (hf/modeling.py) knows: torchvision only, no timm needed
     HF_SIZES = ("tiny", "small", "base", "b2", "b3", "v2s")
 
@@ -447,8 +449,8 @@ class Student(nn.Module):
         return {s: c for s, (_, c) in taps.items()}
 
     def _timm_encoder(self, backbone, pretrained):
-        """A vision transformer encoder. Its first feature map is at stride 4, so the decoder's
-        stride-2 block gets no skip connection."""
+        """A vision transformer encoder from timm. TinyViT's first feature map is at stride 4, so the
+        decoder's stride-2 block gets no skip connection; MobileViTv2 also has one at stride 2."""
         self.enc = TimmEncoder(backbone, pretrained)
         self.tap_idx = None
         return dict(zip(self.enc.strides, self.enc.channels))

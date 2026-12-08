@@ -67,6 +67,8 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `vit_reg` | TinyViT E4 at 1% with `--ema 0.999` (`tinyvit_ema_1`), and the best 5% recipe with TinyViT (`tinyvit_best_5`); validation only | 24k | 2 | 1 | done: 0.162 (final 0.164, without EMA 0.178) and 0.142 |
 | `vit_seeds` | `tinyvit_best_5` and TinyViT E1 at 5% with seeds 1 and 2 (`tinyvit_best_5_seeds`, `tinyvit_e1_5_seeds`); validation only | 24k | 4 | 2 | done: best recipe 0.140 ± 0.002, E1 0.147 ± 0.002 over seeds 0–2 |
 | `vit_1_final` | TinyViT at 1%: E4 + EMA and E1 with seeds 1 and 2 (`tinyvit_ema_1_seeds`, `tinyvit_e1_1_seeds`), and E4 + EMA with the fine-tuned metric teacher (`tinyvit_ftm_ema_1`); validation only | 6k + 24k | 5 | ~3 (incl. one fine-tuning and one pass over the pool) | done: E4 + EMA 0.163 ± 0.002 (final 0.165), E1 0.174 ± 0.001 over seeds 0–2; with the fine-tuned metric teacher 0.145 (final 0.145) |
+| `vit11` | TinyViT-11M (`--student tinyvit11`, 10.9M, the size of b3): E1 at 1% and 5% (`tinyvit11_e1_1_5`), E4 + EMA at 1% (`tinyvit11_ema_1`) and the best 5% recipe (`tinyvit11_best_5`); validation only | 24k | 4 | ~4–5 | to run |
+| `mvit` | MobileViTv2-1.0 (`--student mvitv2`, 4.6M, the size of TinyViT-5M): the same four runs (`mvitv2_e1_1_5`, `mvitv2_ema_1`, `mvitv2_best_5`); validation only | 24k | 4 | ~3–4 | to run |
 | `finetuned` | the teacher fine-tuned to metric depth on the same 1% and 5% labels (`scripts/finetune_teacher.py`), then E4 from it with the teacher in meters (`ftm_*`) or shape only (`fts_*`); validation only | 6k + 24k | 2 + 4 | 3–4 (+ two passes over the pool) | done: `ftm` 0.162 and 0.155, `fts` 0.166 and 0.155 (E4: 0.176, 0.170) |
 | `tbase_v2s` | the v2s student with the Base teacher: the best 5% recipe (`v2s_best_5_tbase`) and E4 at 1% and 5% (`v2s_e4_1_5_tbase`); validation only | 24k | 3 | 2.5–3 | done: best recipe 0.142, E4 0.162 and 0.151 (Small teacher: 0.142, 0.161, 0.151); not released |
 | `reg_1_aug` | E1 vs E4 at 1% with `--aug` (random zoom-in crop with depth divided by the zoom, color jitter) | 24k | 2 | 1 | done |
@@ -401,3 +403,13 @@ until the last step and the final model is the best one, as the teacher in meter
 scale (x0.99 throughout). With 462 labels this matches TinyViT E1 with five times as many labels
 (0.147 ± 0.002 at 5%) and v2s E1 at 5% (0.145). The fine-tuned teacher itself is still better
 (0.106 as is).
+
+**Why `vit11` and `mvit`:** TinyViT-5M is the strongest student of its size, but the only
+transformer, and it is compared with CNNs two to four times larger. `vit11` puts a transformer next
+to b3 at the same size (10.9M against 11.3M, both with a 64-wide decoder), so Table 5 shows whether
+the transformer advantage and the smaller teacher gain hold at equal size. `mvit` asks whether the
+advantage comes from attention or from TinyViT itself: MobileViTv2 mixes convolutions with linear
+attention, has a stride-2 feature map that feeds the decoder's last skip (TinyViT has none), and was
+pretrained on ImageNet-1k only, while TinyViT was distilled from a model trained on ImageNet-22k. Both
+groups use the TinyViT recipes, so their results line up with `tinyvit_1_5`, `vit_1_final` and
+`tinyvit_best_5` (seed 0). The two groups can run at the same time on two L4 sessions.
