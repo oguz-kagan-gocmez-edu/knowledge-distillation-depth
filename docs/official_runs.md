@@ -63,7 +63,8 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `hp_le_1` | E4 at 1% with edge weight λ_e 1 instead of 0.5; validation only | 24k | 1 | 0.5 | done: 0.179 (λ_e 0.5: 0.177) |
 | `feat5_1_5`, `feat20_1_5` | E4 at 1% and 5% with feature distillation (`--lambda-f` 5 and 20); validation only | 24k | 4 | 2–3 (+ one teacher pass) | done: 0.175 and 0.177 at 1%, 0.169 and 0.165 at 5% (E4: 0.176, 0.170) |
 | `feat20_5_seeds` | `feat20_1_5` at 5% with seeds 1 and 2; validation only | 24k | 2 | 1 | done: 0.166 ± 0.001 over seeds 0–2 |
-| `tinyvit_1_5`, `base_5` | E1 and E4 at 1% and 5% with a vision transformer student (TinyViT-5M, 5.2M), and E1 and E4 at 5% with the base student (EfficientNet-B0, 4.2M); validation only | 24k | 6 | 3–4 | to run |
+| `tinyvit_1_5`, `base_5` | E1 and E4 at 1% and 5% with a vision transformer student (TinyViT-5M, 5.2M), and E1 and E4 at 5% with the base student (EfficientNet-B0, 4.2M); validation only | 24k | 6 | 3–4 | done: TinyViT E1 0.174 and 0.147, E4 0.162 and 0.155; base at 5%: E1 0.159, E4 0.166 |
+| `vit_reg` | TinyViT E4 at 1% with `--ema 0.999` (`tinyvit_ema_1`), and the best 5% recipe with TinyViT (`tinyvit_best_5`); validation only | 24k | 2 | 1 | to run |
 | `finetuned` | the teacher fine-tuned to metric depth on the same 1% and 5% labels (`scripts/finetune_teacher.py`), then E4 from it with the teacher in meters (`ftm_*`) or shape only (`fts_*`); validation only | 6k + 24k | 2 + 4 | 3–4 (+ two passes over the pool) | done: `ftm` 0.162 and 0.155, `fts` 0.166 and 0.155 (E4: 0.176, 0.170) |
 | `tbase_v2s` | the v2s student with the Base teacher: the best 5% recipe (`v2s_best_5_tbase`) and E4 at 1% and 5% (`v2s_e4_1_5_tbase`); validation only | 24k | 3 | 2.5–3 | done: best recipe 0.142, E4 0.162 and 0.151 (Small teacher: 0.142, 0.161, 0.151); not released |
 | `reg_1_aug` | E1 vs E4 at 1% with `--aug` (random zoom-in crop with depth divided by the zoom, color jitter) | 24k | 2 | 1 | done |
@@ -349,3 +350,17 @@ never run with it. Seed 0, decided on validation. TinyViT needs `timm` (the note
 Colab lacks it). It is not bit-for-bit reproducible on the CPU, so its resume test uses a tolerance,
 and it is not part of the Hugging Face release, whose loader needs only torchvision.
 `RUN_NAME = "vit_1_5"` in the notebook runs both presets.
+
+**Outcome of `tinyvit_1_5` and `base_5`, and why `vit_reg`:** TinyViT is the best student of its size
+at both budgets. At 1% its E1 reaches 0.174 (base 0.190, small 0.199) and its E4 0.162, the best 1%
+result so far; at 5% its E1 reaches 0.147 (base 0.159). As with the CNNs, plain E4 loses to E1 at 5%
+(0.155 against 0.147; base 0.166 against 0.159). E1 at 1% memorizes its 462 images (training loss
+0.041), but validation moves only from 0.174 to 0.179 after the best step. The E4 curves behave
+differently: AbsRel swings between 0.162 and 0.178 from one evaluation to the next while SILog stays
+at 0.200–0.202 and the predicted scale moves between ×0.96 and ×1.05. So late in training E4 keeps
+the shape and loses the global scale, which only the four labeled images of each batch set. Its best
+value is therefore partly a lucky evaluation, and the final value (0.178) belongs in the report too.
+`tinyvit_ema_1` averages the weights (`--ema 0.999`), which smoothed the late swings of the small
+student (`ema_only_1_5`). `tinyvit_best_5` uses the best 5% recipe (`strongaug_decay_5`), where real
+depth sets the scale at the end of training; compare with E1 0.147. Seed 0, decided on validation.
+`RUN_NAME = "vit_reg"` runs both.
