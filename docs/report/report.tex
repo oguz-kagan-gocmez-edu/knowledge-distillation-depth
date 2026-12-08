@@ -578,19 +578,21 @@ v2s with identical settings (Table~\ref{tab:larger}); with all labels both outpe
 Labels & Recipe & small & b3 & v2s & TinyViT \\
  & & 3.15M & 11.28M & 20.70M & 5.19M \\
 \midrule
-1\% & E1 & 0.199 $\pm$ 0.001 & 0.183 & 0.175 & 0.174 \\
+1\% & E1 & 0.199 $\pm$ 0.001 & 0.183 & 0.175 & 0.173 $\pm$ 0.001 \\
 1\% & E4 & 0.176 $\pm$ 0.001 & 0.165 & 0.161 & 0.162 \\
+1\% & E4 + EMA & -- & -- & -- & 0.163 $\pm$ 0.002 \\
+1\% & \quad + fine-tuned teacher & 0.162$^\dagger$ & -- & -- & \best{0.145} \\
 5\% & E1 & 0.166 $\pm$ 0.001 & 0.152 $\pm$ 0.001 & 0.145 & 0.147 $\pm$ 0.002 \\
 5\% & E4 & 0.170 $\pm$ 0.001 & 0.160 & 0.151 & 0.155 \\
 5\% & best 5\% recipe & 0.159 $\pm$ 0.001 & 0.149 $\pm$ 0.002 & 0.142 & \best{0.140 $\pm$ 0.002} \\
 100\% & E1 & 0.153 & 0.144 & \best{0.136} & -- \\
 \midrule
-\multicolumn{2}{@{}l}{Teacher effect at 1\% (E4 vs.\ E1)} & $-11\%$ & $-10\%$ & $-8\%$ & $-7\%$ \\
+\multicolumn{2}{@{}l}{Teacher effect at 1\% (E4 vs.\ E1)} & $-11\%$ & $-10\%$ & $-8\%$ & $-6\%$ \\
 \multicolumn{2}{@{}l}{Teacher effect at 5\% (best recipe vs.\ E1)} & $-4\%$ & $-2\%$ & $-2\%$ & $-5\%$ \\
 \bottomrule
 \end{tabular}
 \caption{Larger and transformer students on validation (AbsRel $\downarrow$, best checkpoint). $\pm$: three seeds;
-remaining cells one seed. Every run took place after the test evaluation.}
+remaining cells one seed. $^\dagger$Without EMA. Every run took place after the test evaluation.}
 \label{tab:larger}
 \end{table}
 
@@ -603,12 +605,12 @@ E4 the final model of the larger students is far worse than the best one (v2s at
 and 2.4$\times$ the latency of the small student (Table~\ref{tab:speed}).
 
 \paragraph{A vision transformer student.} TinyViT-5M~\cite{wu2022tinyvit} (5.19M, 3.34 GFLOPs, roughly
-as fast as the base student) is the strongest student of its size: E1 reaches 0.174 at 1\% (base 0.190,
+as fast as the base student) is the strongest student of its size: E1 reaches 0.173 at 1\% (base 0.190,
 small 0.199) and 0.147 at 5\% (base 0.159). With the best recipe each of its seeds is below each seed of
 E1, and it equals v2s at a quarter of the size. Plain E4 at 1\% explains why final models can trail the
 best ones: AbsRel oscillates between 0.162 and 0.178 while SILog holds at 0.200--0.202 and the scale
 varies between $\times0.96$ and $\times1.05$, so the student keeps the shape but loses the scale.
-Averaging the weights (EMA) removes the oscillation (final 0.164).
+Averaging the weights (EMA) removes the oscillation (three seeds: final $0.165\pm0.002$).
 
 \subsection{Fine-tuning the teacher on the same labels}
 \label{sec:finetuned}
@@ -621,7 +623,8 @@ scale) or through the usual scale-and-shift free loss (shape only). With the met
 0.162 at 1\% and 0.155 at 5\%, compared with 0.176 and 0.170 for the frozen teacher ($-8\%$, $-9\%$),
 using no extra labels; the shape-only loss gives 0.166 and 0.155, so most of the gain is due to the
 better teacher. The fine-tuned teacher on its own (0.106) beats every student, even v2s with all labels
-(0.136): what the students offer is size and speed, not accuracy.
+(0.136): what the students offer is size and speed, not accuracy. The gains add up: with TinyViT and
+EMA the metric teacher gives 0.145 at 1\% ($-16\%$ vs.\ E1), as good as TinyViT E1 with 5\% labels.
 
 \subsection{Where the teacher helps: shape vs.\ scale}
 
