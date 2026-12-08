@@ -578,7 +578,7 @@ v2s with identical settings (Table~\ref{tab:larger}); with all labels both outpe
 Labels & Recipe & small & b3 & v2s & TinyViT \\
  & & 3.15M & 11.28M & 20.70M & 5.19M \\
 \midrule
-1\% & E1 & 0.199 $\pm$ 0.001 & 0.183 & 0.175 & 0.173 $\pm$ 0.001 \\
+1\% & E1 & 0.199 $\pm$ 0.001 & 0.183 & 0.175 & 0.174 $\pm$ 0.001 \\
 1\% & E4 & 0.176 $\pm$ 0.001 & 0.165 & 0.161 & 0.162 \\
 1\% & E4 + EMA & -- & -- & -- & 0.163 $\pm$ 0.002 \\
 1\% & \quad + fine-tuned teacher & 0.162$^\dagger$ & -- & -- & \best{0.145} \\
@@ -605,7 +605,7 @@ E4 the final model of the larger students is far worse than the best one (v2s at
 and 2.4$\times$ the latency of the small student (Table~\ref{tab:speed}).
 
 \paragraph{A vision transformer student.} TinyViT-5M~\cite{wu2022tinyvit} (5.19M, 3.34 GFLOPs, roughly
-as fast as the base student) is the strongest student of its size: E1 reaches 0.173 at 1\% (base 0.190,
+as fast as the base student) is the strongest student of its size: E1 reaches 0.174 at 1\% (base 0.190,
 small 0.199) and 0.147 at 5\% (base 0.159). With the best recipe each of its seeds is below each seed of
 E1, and it equals v2s at a quarter of the size. Plain E4 at 1\% explains why final models can trail the
 best ones: AbsRel oscillates between 0.162 and 0.178 while SILog holds at 0.200--0.202 and the scale
