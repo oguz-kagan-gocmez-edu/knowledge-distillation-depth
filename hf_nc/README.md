@@ -74,8 +74,9 @@ depth = modeling.predict(model, Image.open("room.jpg"))   # HxW numpy array, met
   student was trained to reproduce the teacher's outputs, these weights are treated as adapted from it
   and carry its license.
 - **No endorsement:** the authors of Depth Anything V2 have not reviewed or endorsed these models.
-- **Other inherited terms:** NYU Depth V2 (Silberman et al.), in the commonly used DenseDepth copy of the
-  training set, is intended for research; the encoder starts from torchvision's ImageNet weights.
+- **Other inherited terms:** NYU Depth V2 (Silberman et al.), in the DenseDepth copy of the training set
+  (Alhashim and Wonka), has no explicit license and is intended for research; the encoder starts from
+  torchvision's ImageNet weights, whose images ImageNet's terms of access limit to non-commercial research.
 - **No warranty:** provided as is, for research and teaching. Not meant for safety-critical use.
 
 ## Limitations
@@ -98,6 +99,12 @@ depth = modeling.predict(model, Image.open("room.jpg"))   # HxW numpy array, met
   author    = {Silberman, Nathan and Hoiem, Derek and Kohli, Pushmeet and Fergus, Rob},
   booktitle = {ECCV},
   year      = {2012}
+}
+@article{alhashim2018densedepth,
+  title     = {High Quality Monocular Depth Estimation via Transfer Learning},
+  author    = {Alhashim, Ibraheem and Wonka, Peter},
+  journal   = {arXiv:1812.11941},
+  year      = {2018}
 }
 @inproceedings{tan2021efficientnetv2,
   title     = {{EfficientNetV2}: Smaller Models and Faster Training},
