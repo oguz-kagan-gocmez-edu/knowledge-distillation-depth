@@ -589,6 +589,19 @@ def test_vit_student_builds_and_gives_decoder_features():
     assert all(k.startswith(parts) for k in m.state_dict())
 
 
+@pytest.mark.parametrize("size,params,strides", [("tinyvit11", 10.90, (4, 8, 16, 32)),
+                                                  ("mvitv2", 4.58, (2, 4, 8, 16, 32))])
+def test_more_vit_students_build(size, params, strides):
+    pytest.importorskip("timm")
+    from kd_depth.core import NODES, H, Student, W
+    m = Student(size, pretrained=False).eval()
+    assert abs(sum(p.numel() for p in m.parameters()) / 1e6 - params) < 0.01
+    assert tuple(m.enc.strides) == strides                         # MobileViTv2 feeds the stride-2 skip too
+    with torch.no_grad():
+        depth, feat = m(torch.rand(1, 3, H, W), features=True)
+    assert depth.shape == (1, H, W) and tuple(feat.shape[-2:]) == NODES
+
+
 def test_vit_student_trains_and_resumes(tmp_path):
     pytest.importorskip("timm")
     opts = ("--student", "tinyvit", "--recipes", "gt,semi_edge", "--lambda-f", "1")

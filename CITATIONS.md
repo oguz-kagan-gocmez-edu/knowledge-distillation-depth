@@ -12,8 +12,10 @@ models, libraries, datasets and methods, which must be cited in the report.
   A. Howard et al., "Searching for MobileNetV3", ICCV 2019.
 - **EfficientNet-B0** encoder (ImageNet weights from `torchvision`).
   M. Tan and Q. V. Le, "EfficientNet", ICML 2019.
-- **TinyViT-5M** encoder of the `tinyvit` student (ImageNet weights from `timm`).
+- **TinyViT-5M** and **TinyViT-11M** encoders of the `tinyvit` and `tinyvit11` students (ImageNet weights from `timm`).
   K. Wu et al., "TinyViT: Fast pretraining distillation for small vision transformers", ECCV 2022.
+- **MobileViTv2-1.0** encoder of the `mvitv2` student (ImageNet weights from `timm`).
+  S. Mehta and M. Rastegari, "Separable self-attention for mobile vision transformers", TMLR 2023.
 
 ## Data
 
