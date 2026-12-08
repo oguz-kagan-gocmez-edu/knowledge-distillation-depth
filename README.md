@@ -11,8 +11,8 @@ The goal is a model about 8× smaller than the teacher that runs in real time, a
 
 ## Current status
 
-Training and the test set are done; the report is next. Validation AbsRel of the 3.15M student
-(lower is better, the teacher gets 0.110):
+The study is finished and the final report is in [docs/report/report.pdf](docs/report/report.pdf).
+Validation AbsRel of the 3.15M student (lower is better, the teacher gets 0.110):
 
 | Labeled images | Labels only (E1) | + teacher on unlabeled images (E4) | Change | E4 + teacher decay | Change | + GT mask | Change |
 |---|---|---|---|---|---|---|---|
@@ -46,6 +46,27 @@ fewer parameters and 144× fewer FLOPs than the teacher and runs in 8.5 ms on an
 per-image scaling the error falls by 19%, so the metric scale still has to come from the labels.
 
 ![Test AbsRel by label budget](figures/test_budget.png)
+
+**After the test evaluation, on validation only** (best checkpoint; ± = three seeds, otherwise one seed):
+
+| Student | Params | 1%: E1 | 1%: E4 | 5%: E1 | 5%: best recipe | 100%: E1 |
+|---|---|---|---|---|---|---|
+| small (MobileNetV3-L) | 3.15M | 0.199 ± 0.001 | 0.176 ± 0.001 | 0.166 ± 0.001 | 0.159 ± 0.001 | 0.153 |
+| b3 (EfficientNet-B3) | 11.28M | 0.183 | 0.165 | 0.152 ± 0.001 | 0.149 ± 0.002 | 0.144 |
+| v2s (EfficientNetV2-S) | 20.70M | 0.175 | 0.161 | 0.145 | 0.142 | **0.136** |
+| TinyViT-5M | 5.19M | 0.174 ± 0.001 | 0.163 ± 0.002 (EMA) | 0.147 ± 0.002 | **0.140 ± 0.002** | – |
+
+The best 5% recipe is E4 with teacher decay, GT mask and strong perturbation.
+
+- Every student follows the same pattern: a clear gain from the teacher at 1%, and a smaller one at
+  5% with the best recipe. Larger CNNs gain less (−8% at 1% for v2s against −11% for small).
+- TinyViT is the strongest student of its size. Weight averaging (EMA, `--ema 0.999`) stops its
+  final model from losing the scale late in training.
+- Fine-tuning the teacher on the same labels first (`scripts/finetune_teacher.py`) and distilling
+  its metric depth gives the small student another 8–9% (0.162 at 1%, 0.155 at 5%). Combined with
+  TinyViT and EMA it reaches **0.145 with 1% labels**, as good as TinyViT trained on 5% labels alone.
+- Larger teachers (Depth Anything V2 Base and Large) do not help, and a feature loss on the
+  teacher's encoder adds little.
 
 Four evenly spaced test images, with the real depth, the teacher, the student with labels only (E1)
 and with the teacher (E4) at 1% labels, and E1 with all labels; the last two columns show the

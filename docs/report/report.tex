@@ -157,8 +157,8 @@ training \emph{pool}. Every choice in this report (training length, teacher sche
 this validation set. The 654 test images were used a single time, once the main study was
 finished.\footnote{Two groups of extra seeds (Section~\ref{sec:gtmask}) were trained after this
 evaluation. Their settings were fixed beforehand; they only add seeds and were evaluated on the
-test set separately.} Later experiments (Sections~\ref{sec:hyper}, \ref{sec:overfit}
-and~\ref{sec:larger}) are reported on validation only, so the test set
+test set separately.} Later experiments (Sections~\ref{sec:hyper}, \ref{sec:overfit},
+\ref{sec:larger} and~\ref{sec:finetuned}) are reported on validation only, so the test set
 has no influence on any choice.
 
 \paragraph{Label budgets.} To simulate a lack of labels, I keep the real depth for a random subset of
@@ -180,7 +180,7 @@ teacher output.
 
 \paragraph{Teacher.} Depth Anything V2 Small~\cite{yang2024dav2} (24.8M parameters, a DINOv2
 ViT-S encoder with a DPT decoder), loaded with Hugging Face Transformers~\cite{wolf2020}. It is
-not fine-tuned.
+frozen in the main runs.
 
 \paragraph{Student.} An encoder--decoder network in the spirit of FastDepth~\cite{wofk2019},
 implemented for this project in PyTorch~\cite{paszke2019}. The encoder is an ImageNet-pretrained
@@ -280,10 +280,10 @@ AbsRel, RMSE (computed per image, then averaged) and $\delta_1$ (fraction of pix
 $\max(\hat{y}/y, y/\hat{y}) < 1.25$) on the raw metric predictions, with no per-image
 scaling. Validation scores are computed at $256\times192$ without the crop.
 
-\paragraph{Alternatives I considered.} I did not fine-tune the teacher to metric depth, since
-this would require the very labels the student is missing, and its outputs would then share the
-student's errors. For the main runs I matched only the outputs, which keeps the teacher a
-replaceable black box; a feature loss was tried later on validation (Section~\ref{sec:overfit}).
+\paragraph{Alternatives I considered.} For the main runs I did not fine-tune the teacher to metric
+depth, since it would learn from the same few labels and might share the student's errors, and I matched
+only the outputs, which keeps the teacher a replaceable black box. Both were tried later on validation:
+a feature loss (Section~\ref{sec:overfit}) and a fine-tuned teacher (Section~\ref{sec:finetuned}).
 
 %--------------------------------------------------------------------
 \section{Experiments}
@@ -578,7 +578,7 @@ v2s with identical settings (Table~\ref{tab:larger}); with all labels both outpe
 Labels & Recipe & small & b3 & v2s & TinyViT \\
  & & 3.15M & 11.28M & 20.70M & 5.19M \\
 \midrule
-1\% & E1 & 0.199 $\pm$ 0.001 & 0.183 & 0.175 & 0.173 $\pm$ 0.001 \\
+1\% & E1 & 0.199 $\pm$ 0.001 & 0.183 & 0.175 & 0.174 $\pm$ 0.001 \\
 1\% & E4 & 0.176 $\pm$ 0.001 & 0.165 & 0.161 & 0.162 \\
 1\% & E4 + EMA & -- & -- & -- & 0.163 $\pm$ 0.002 \\
 1\% & \quad + fine-tuned teacher & 0.162$^\dagger$ & -- & -- & \best{0.145} \\
@@ -587,7 +587,7 @@ Labels & Recipe & small & b3 & v2s & TinyViT \\
 5\% & best 5\% recipe & 0.159 $\pm$ 0.001 & 0.149 $\pm$ 0.002 & 0.142 & \best{0.140 $\pm$ 0.002} \\
 100\% & E1 & 0.153 & 0.144 & \best{0.136} & -- \\
 \midrule
-\multicolumn{2}{@{}l}{Teacher effect at 1\% (E4 vs.\ E1)} & $-11\%$ & $-10\%$ & $-8\%$ & $-6\%$ \\
+\multicolumn{2}{@{}l}{Teacher effect at 1\% (E4 vs.\ E1)} & $-11\%$ & $-10\%$ & $-8\%$ & $-7\%$ \\
 \multicolumn{2}{@{}l}{Teacher effect at 5\% (best recipe vs.\ E1)} & $-4\%$ & $-2\%$ & $-2\%$ & $-5\%$ \\
 \bottomrule
 \end{tabular}
@@ -605,7 +605,7 @@ E4 the final model of the larger students is far worse than the best one (v2s at
 and 2.4$\times$ the latency of the small student (Table~\ref{tab:speed}).
 
 \paragraph{A vision transformer student.} TinyViT-5M~\cite{wu2022tinyvit} (5.19M, 3.34 GFLOPs, roughly
-as fast as the base student) is the strongest student of its size: E1 reaches 0.173 at 1\% (base 0.190,
+as fast as the base student) is the strongest student of its size: E1 reaches 0.174 at 1\% (base 0.190,
 small 0.199) and 0.147 at 5\% (base 0.159). With the best recipe each of its seeds is below each seed of
 E1, and it equals v2s at a quarter of the size. Plain E4 at 1\% explains why final models can trail the
 best ones: AbsRel oscillates between 0.162 and 0.178 while SILog holds at 0.200--0.202 and the scale
