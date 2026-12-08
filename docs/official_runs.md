@@ -64,7 +64,8 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `feat5_1_5`, `feat20_1_5` | E4 at 1% and 5% with feature distillation (`--lambda-f` 5 and 20); validation only | 24k | 4 | 2–3 (+ one teacher pass) | done: 0.175 and 0.177 at 1%, 0.169 and 0.165 at 5% (E4: 0.176, 0.170) |
 | `feat20_5_seeds` | `feat20_1_5` at 5% with seeds 1 and 2; validation only | 24k | 2 | 1 | done: 0.166 ± 0.001 over seeds 0–2 |
 | `tinyvit_1_5`, `base_5` | E1 and E4 at 1% and 5% with a vision transformer student (TinyViT-5M, 5.2M), and E1 and E4 at 5% with the base student (EfficientNet-B0, 4.2M); validation only | 24k | 6 | 3–4 | done: TinyViT E1 0.174 and 0.147, E4 0.162 and 0.155; base at 5%: E1 0.159, E4 0.166 |
-| `vit_reg` | TinyViT E4 at 1% with `--ema 0.999` (`tinyvit_ema_1`), and the best 5% recipe with TinyViT (`tinyvit_best_5`); validation only | 24k | 2 | 1 | to run |
+| `vit_reg` | TinyViT E4 at 1% with `--ema 0.999` (`tinyvit_ema_1`), and the best 5% recipe with TinyViT (`tinyvit_best_5`); validation only | 24k | 2 | 1 | done: 0.162 (final 0.164, without EMA 0.178) and 0.142 |
+| `vit_seeds` | `tinyvit_best_5` and TinyViT E1 at 5% with seeds 1 and 2 (`tinyvit_best_5_seeds`, `tinyvit_e1_5_seeds`); validation only | 24k | 4 | 2 | to run |
 | `finetuned` | the teacher fine-tuned to metric depth on the same 1% and 5% labels (`scripts/finetune_teacher.py`), then E4 from it with the teacher in meters (`ftm_*`) or shape only (`fts_*`); validation only | 6k + 24k | 2 + 4 | 3–4 (+ two passes over the pool) | done: `ftm` 0.162 and 0.155, `fts` 0.166 and 0.155 (E4: 0.176, 0.170) |
 | `tbase_v2s` | the v2s student with the Base teacher: the best 5% recipe (`v2s_best_5_tbase`) and E4 at 1% and 5% (`v2s_e4_1_5_tbase`); validation only | 24k | 3 | 2.5–3 | done: best recipe 0.142, E4 0.162 and 0.151 (Small teacher: 0.142, 0.161, 0.151); not released |
 | `reg_1_aug` | E1 vs E4 at 1% with `--aug` (random zoom-in crop with depth divided by the zoom, color jitter) | 24k | 2 | 1 | done |
@@ -364,3 +365,12 @@ value is therefore partly a lucky evaluation, and the final value (0.178) belong
 student (`ema_only_1_5`). `tinyvit_best_5` uses the best 5% recipe (`strongaug_decay_5`), where real
 depth sets the scale at the end of training; compare with E1 0.147. Seed 0, decided on validation.
 `RUN_NAME = "vit_reg"` runs both.
+
+**Outcome of `vit_reg`, and why `vit_seeds`:** weight averaging removes the swings without changing
+the best value: `tinyvit_ema_1` reaches 0.162 at 18k and stays at 0.162–0.164 from 12k on, with the
+scale at ×0.99–×1.01, so its final value is 0.164 instead of 0.178. This confirms that the late
+degradation of E4 at 1% was the global scale, not memorization. `tinyvit_best_5` reaches 0.142 and is
+still improving at 24k: the teacher now helps at 5% (E1 0.147, plain E4 0.155), and the 5.2M TinyViT
+matches the 20.7M v2s student with the same recipe (0.142; b3 0.147). The gain over E1 (3.4%) is
+close to the noise of one seed, so `vit_seeds` repeats both with seeds 1 and 2 before the report uses
+it. `RUN_NAME = "vit_seeds"` runs both.
