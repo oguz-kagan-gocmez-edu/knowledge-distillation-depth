@@ -89,7 +89,7 @@ models on the standard test set only once, at the end. My main findings are:
         little around their defaults.
   \item Larger students gain less from the teacher (on validation, $-8\%$ instead of $-11\%$ at
         1\% for a 21M student), but a 21M student with 5\% labels and the teacher beats the
-        3.15M student trained on all labels.
+        3.15M student trained on all labels. A 5.2M vision transformer student does as well.
   \item A teacher fine-tuned on the same labels helps 8--9\% more; a feature loss adds little.
   \item The 3.15M student needs 144$\times$ fewer FLOPs than the teacher and runs in 8.5\,ms.
 \end{itemize}
@@ -184,11 +184,11 @@ used without any fine-tuning.
 
 \paragraph{Student.} An encoder--decoder network in the style of FastDepth~\cite{wofk2019},
 written for this project in PyTorch~\cite{paszke2019}. The encoder is an ImageNet-pretrained
-backbone from torchvision~\cite{paszke2019}. The decoder takes the encoder features at strides 32,
+backbone from torchvision~\cite{paszke2019}, or from timm~\cite{wightman2019} for the vision transformer. The decoder takes the encoder features at strides 32,
 16, 8, 4 and 2: a $1\times1$ bottleneck, then four steps of bilinear upsampling, concatenation with
 the skip feature and a depthwise-separable convolution block, and finally a small head. A sigmoid
-maps the output to $[0.001, 10]$ meters. Five sizes are used, the two largest only in
-Section~\ref{sec:larger}:
+maps the output to $[0.001, 10]$ meters. Six students are used, the last three only in
+Section~\ref{sec:larger} (TinyViT has no stride-2 features, so its last step has no skip):
 
 \begin{center}\small
 \begin{tabular}{@{}lllr@{}}
@@ -198,6 +198,7 @@ Size & Encoder & Decoder width & Parameters \\
 tiny  & MobileNetV3-Small~\cite{howard2019} & 16 & 0.98M \\
 small (default) & MobileNetV3-Large~\cite{howard2019} & 32 & 3.15M \\
 base  & EfficientNet-B0~\cite{tan2019} & 32 & 4.23M \\
+tinyvit & TinyViT-5M~\cite{wu2022tinyvit} & 32 & 5.19M \\
 b3    & EfficientNet-B3~\cite{tan2019} & 64 & 11.28M \\
 v2s   & EfficientNetV2-S~\cite{tan2021} & 64 & 20.70M \\
 \bottomrule
@@ -351,7 +352,7 @@ student from fitting its few labels exactly, and at the same time shows it many 
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{val_curves.pdf}
+  \includegraphics[width=0.92\linewidth]{val_curves.pdf}
   \caption{Validation AbsRel during training (mean over seeds, band from minimum to maximum).
   The dotted line marks where the teacher decay starts.}
   \label{fig:curves}
@@ -450,7 +451,7 @@ except the 63k-step row (mean of three seeds; with 24k steps the three-seed mean
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{hyperparams.pdf}
+  \includegraphics[width=0.92\linewidth]{hyperparams.pdf}
   \caption{Validation AbsRel at 1\% labels against the teacher weight, the edge weight and the
   learning rate (seed 0). Solid: best checkpoint, dotted: last step. The dashed line is E1 with the
   default settings.}
@@ -501,17 +502,14 @@ of one seed, so I kept the full decay.
 \subsection{Keeping the teacher off the labeled images}
 \label{sec:gtmask}
 
-In E3/E4 four images of each batch are drawn from the whole pool. In my first implementation the
-real depth of these images was ignored even when they were labeled, and the teacher loss was
-applied to every image. So at 100\% labels E4 saw only 4 labeled images per step against 8 for E1,
-and the teacher pulled against the real depth on every labeled pixel. I added an option that uses
-the real depth of every labeled image in the batch and turns the teacher off on them (``GT mask''),
-so the teacher only supervises images without labels. At 100\% every image is labeled, so this run
-has no teacher at all and should behave like E1: its training loss indeed matched E1 to the third
-decimal at every evaluation, but its validation AbsRel ended at 0.157 against 0.153, only because
-the batches came in another order. This sanity check showed that one seed can move AbsRel by
-$\sim$0.004 with many labels, so I ran two more seeds of GT mask at 5\% and 25\%, and of E1 at
-25\%.
+In E3/E4 four images of each batch come from the whole pool. At first their real depth was ignored
+even when they were labeled, and the teacher loss was applied to every image, so at 100\% E4 saw 4
+labeled images per step against 8 for E1, and the teacher pulled against the real depth. I added an
+option that uses the real depth of every labeled image and turns the teacher off on them (``GT
+mask''). At 100\% this run has no teacher at all: its training loss matched E1 to the third decimal,
+but its validation AbsRel ended at 0.157 against 0.153 only because the batches came in another
+order. One seed can thus move AbsRel by $\sim$0.004 with many labels, so I ran two more seeds of GT
+mask at 5\% and 25\%, and of E1 at 25\%.
 
 With three seeds GT mask is the best setting at 5\% (test 0.158 $\pm$ 0.003 vs.\ 0.166 for E1,
 all three seeds below E1) and at 25\% (0.151 $\pm$ 0.001 vs.\ 0.154). At 1\%, however, it is much
@@ -555,79 +553,79 @@ long run is even harmful (final error $0.220\pm0.026$). At 5\% EMA, strong pertu
 extra images each lower the error of E4 by 2--4\%, but on top of the best recipe they stay within
 the seed spread.
 
-\paragraph{Feature distillation.} Finally I added a loss on the teacher's features, after the
-pairwise distillation of Liu et al.~\cite{liu2019}. Since the teacher (a ViT) and the student (a CNN)
-have features of different size, both feature maps (the teacher's last encoder layer, the student's
-decoder at stride 16) are pooled to $12\times16$ regions, and the loss is the mean squared difference
-of their $192\times192$ cosine-similarity matrices, weighted by $\lambda_f$. At 1\% it changes nothing (0.175 with $\lambda_f=5$, 0.177
-with 20). At 5\% $\lambda_f=20$ gives $0.166\pm0.001$ over three seeds against $0.170\pm0.001$
-for E4, lower for every seed, but this only reaches E1 (0.166) and stays above the best 5\% recipe
-(0.159). The structure of the teacher's features thus adds little beyond its depth maps.
+\paragraph{Feature distillation.} Finally I added a loss on the teacher's features after Liu et
+al.~\cite{liu2019}: both feature maps (the teacher's last encoder layer, the student's decoder at stride
+16) are pooled to $12\times16$ regions, and the loss is the mean squared difference of their
+$192\times192$ cosine-similarity matrices, weighted by $\lambda_f$. At 1\% it changes nothing (0.175 and
+0.177 with $\lambda_f=5$ and 20); at 5\% $\lambda_f=20$ gives $0.166\pm0.001$ against $0.170\pm0.001$
+for E4, which only reaches E1 (0.166). The teacher's features add little beyond its depth maps.
 
 \subsection{Larger teacher and larger student}
 \label{sec:larger}
 
 After the test, on validation only, I changed only the teacher or only the student (seed 0). With
 Depth Anything V2 Base (97.5M) and Large (335M) as teachers, E4 gets 0.176 and 0.178 at 1\% and
-0.169 and 0.166 at 5\%, against 0.176 and 0.170 with Small: all within seed noise, although Base is
-itself better than Small (aligned reference 0.106 vs.\ 0.110; Large 0.121). The larger v2s student
-below gains nothing from Base either: 0.162 and 0.151 with E4, 0.142 with the best recipe, as with Small.
+0.169 and 0.166 at 5\% (Small: 0.176, 0.170), within seed noise; the v2s student below gains nothing
+from Base either.
 
-The base student (EfficientNet-B0, 4.23M) behaves like the small one (0.152 at 25\%, 0.153 at
-100\%), so I trained two clearly larger students, b3 (EfficientNet-B3, 11.28M) and v2s
-(EfficientNetV2-S, 20.70M), with the same settings (Table~\ref{tab:larger}). With all labels both
-beat the small student (0.144 and 0.136 against 0.153).
+The base student (4.23M) behaves like the small one (0.153 at 100\%), so I also trained b3 and v2s
+with the same settings (Table~\ref{tab:larger}); with all labels both beat the small student.
 
 \begin{table}[t]
 \centering\small
-\begin{tabular}{@{}llccc@{}}
+\begin{tabular}{@{}llcccc@{}}
 \toprule
-Labels & Recipe & small (3.15M) & b3 (11.28M) & v2s (20.70M) \\
+Labels & Recipe & small & b3 & v2s & TinyViT \\
+ & & 3.15M & 11.28M & 20.70M & 5.19M \\
 \midrule
-1\% & E1 & 0.199 $\pm$ 0.001 & 0.183 & 0.175 \\
-1\% & E4 & 0.176 $\pm$ 0.001 & 0.165 & 0.161 \\
-5\% & E1 & 0.166 $\pm$ 0.001 & 0.152 $\pm$ 0.001 & 0.145 \\
-5\% & E4 & 0.170 $\pm$ 0.001 & 0.160 & 0.151 \\
-5\% & E4 + decay + GT mask + strong pert. & 0.159 $\pm$ 0.001 & 0.149 $\pm$ 0.002 & \best{0.142} \\
-100\% & E1 & 0.153 & 0.144 & \best{0.136} \\
+1\% & E1 & 0.199 $\pm$ 0.001 & 0.183 & 0.175 & 0.174 \\
+1\% & E4 & 0.176 $\pm$ 0.001 & 0.165 & 0.161 & 0.162 \\
+5\% & E1 & 0.166 $\pm$ 0.001 & 0.152 $\pm$ 0.001 & 0.145 & 0.147 $\pm$ 0.002 \\
+5\% & E4 & 0.170 $\pm$ 0.001 & 0.160 & 0.151 & 0.155 \\
+5\% & best 5\% recipe & 0.159 $\pm$ 0.001 & 0.149 $\pm$ 0.002 & 0.142 & \best{0.140 $\pm$ 0.002} \\
+100\% & E1 & 0.153 & 0.144 & \best{0.136} & -- \\
 \midrule
-\multicolumn{2}{@{}l}{Teacher effect at 1\% (E4 vs.\ E1)} & $-11\%$ & $-10\%$ & $-8\%$ \\
-\multicolumn{2}{@{}l}{Teacher effect at 5\% (best recipe vs.\ E1)} & $-4\%$ & $-2\%$ & $-2\%$ \\
+\multicolumn{2}{@{}l}{Teacher effect at 1\% (E4 vs.\ E1)} & $-11\%$ & $-10\%$ & $-8\%$ & $-7\%$ \\
+\multicolumn{2}{@{}l}{Teacher effect at 5\% (best recipe vs.\ E1)} & $-4\%$ & $-2\%$ & $-2\%$ & $-5\%$ \\
 \bottomrule
 \end{tabular}
-\caption{Larger students on validation (AbsRel $\downarrow$, best checkpoint). $\pm$: three seeds;
+\caption{Larger and transformer students on validation (AbsRel $\downarrow$, best checkpoint). $\pm$: three seeds;
 other cells one seed. All runs after the test evaluation.}
 \label{tab:larger}
 \end{table}
 
-The teacher helps all three students in the same pattern: a clear gain at 1\%, plain E4 worse than
-E1 at 5\%, and a gain again with the best 5\% recipe. The gain shrinks as the student grows, from 11\%
-to 8\% at 1\% and from 4\% to 2\% at 5\% (for b3 at 5\% all three seeds are below E1). A larger
-student thus needs the teacher less, but still uses it. With plain E4 the final model of the larger
-students is much worse than the best one (v2s at 1\%: 0.176 vs.\ 0.161); the best recipe has no
-such gap. In absolute terms v2s with 5\% labels and the best recipe (0.142) is better than
+The teacher helps every student in the same pattern: a clear gain at 1\%, plain E4 worse than
+E1 at 5\%, a gain again with the best 5\% recipe. The gain shrinks as the CNN grows, from 11\%
+to 8\% at 1\% and from 4\% to 2\% at 5\% (for b3 at 5\% all three seeds are below E1). With plain E4 the final model of the larger students is much
+worse than the best one (v2s at 1\%: 0.176 vs.\ 0.161); the best recipe has no such gap. In absolute terms v2s with 5\% labels and the best recipe (0.142) is better than
 the small and the b3 student trained on all labels, at 6.6$\times$ the parameters and 2.4$\times$
 the latency of the small student (Table~\ref{tab:speed}).
+
+\paragraph{A vision transformer student.} TinyViT-5M~\cite{wu2022tinyvit} (5.19M, 3.34 GFLOPs, about as
+fast as the base student) is the best student of its size: E1 gets 0.174 at 1\% (base 0.190, small
+0.199) and 0.147 at 5\% (base 0.159). With the best recipe every seed is below every seed of E1, and it matches v2s at a
+quarter of the size. Plain
+E4 at 1\% shows why final models can be worse than the best ones: AbsRel swings between 0.162 and
+0.178 while SILog stays at 0.200--0.202 and the scale moves between $\times0.96$ and $\times1.05$, so the
+student keeps the shape and loses the scale. An EMA of the weights removes the swings (final 0.164).
 
 \subsection{Fine-tuning the teacher on the same labels}
 \label{sec:finetuned}
 
 The obvious alternative to a frozen teacher is to fine-tune it on the few labels first. On validation,
-I gave Depth Anything V2 Small a metric output (a new last $1\times1$ convolution) and trained it with
-SILog on the same 462 or 2,312 labeled images for 6k steps; without per-image scaling it reaches 0.106
-and 0.098. The small student learns from its depth either with an L1 loss on log depth in meters
+I gave Depth Anything V2 Small a metric output (a new $1\times1$ convolution) and trained it with SILog
+on the same 462 or 2,312 labels for 6k steps (unaligned AbsRel 0.106 and 0.098). The small student learns from its depth either with an L1 loss on log depth in meters
 (the teacher also gives the scale) or with the usual scale-and-shift free loss (shape only). With the
 metric loss E4 reaches 0.162 at 1\% and 0.155 at 5\%, against 0.176 and 0.170 with the frozen
 teacher ($-8\%$, $-9\%$), with no extra labels; the shape-only loss gives 0.166 and 0.155, so the
 gain comes mostly from the better teacher. The fine-tuned teacher itself (0.106) beats every student,
-even v2s with all labels (0.136): with few labels the students' advantage is size and speed
-(Table~\ref{tab:speed}), not accuracy.
+even v2s with all labels (0.136): the students' advantage is size and speed, not accuracy.
 
 \subsection{Where the teacher helps: shape vs.\ scale}
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{test_errors.pdf}
+  \includegraphics[width=0.86\linewidth]{test_errors.pdf}
   \caption{Left: test AbsRel after scaling each prediction by $\operatorname{med}(y)/\operatorname{med}(\hat{y})$
   (solid) and without (dotted). Right: test AbsRel by true depth at 1\% labels (three seeds).}
   \label{fig:errors}
@@ -640,8 +638,7 @@ ratio of the medians of real and predicted depth, which removes its overall scal
 (raw minus aligned, $\sim$0.03--0.04) is about the same with and without the teacher. In shape,
 1\% labels with the teacher (0.132) are close to 25\% labels without it (0.128). At 25\% the
 teacher still gives a slightly better shape (0.124 vs.\ 0.128) but a worse raw error: what the
-constant-weight E4 loses with many labels is the scale. This matches the design of the losses:
-the teacher term is scale-free by construction, so the metric scale can only come from the labels.
+constant-weight E4 loses with many labels is the scale, which its scale-free loss cannot give.
 
 By distance (Figure~\ref{fig:errors}, right), the gain at 1\% is largest for near pixels
 ($<3$\,m, 67\% of all pixels: 0.205 $\to$ 0.176) and smallest beyond 6\,m (0.294 $\to$ 0.280). From
@@ -661,7 +658,7 @@ depth.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{qualitative.pdf}
+  \includegraphics[width=0.8\linewidth]{qualitative.pdf}
   \caption{Test examples. Columns: input, real depth, teacher aligned per image to the real depth,
   students trained with 1\% labels without (E1) and with (E4) the teacher, E1 with all labels, and
   the per-pixel relative error of the two 1\% students. Depth maps of a row share one color
@@ -693,8 +690,8 @@ Student v2s & $256\times192$ & 20.70M & 6.66 & 20.7\,ms \\
 Table~\ref{tab:speed} compares the models. The small student has 8$\times$ fewer parameters and
 needs 144$\times$ fewer FLOPs than the teacher at the input the teacher actually uses, and it runs
 5$\times$ faster. The speed-up is much smaller than the FLOP ratio because at batch 1 the GPU time
-of such small networks is dominated by kernel launch overhead. On the CPU (macOS build of PyTorch, no fast depthwise kernels) the students were not faster than the
-teacher at the same input size.
+of such small networks is dominated by kernel launch overhead. On the CPU the students were not faster than the teacher at
+the same input size.
 
 \subsection{Comparison with published models}
 
@@ -745,32 +742,28 @@ conclusions about scale may change outdoors, where depths are larger and the tea
 
 A very small depth network can learn a great deal from a large relative-depth model when real depth
 is scarce. With 1\% of the labels, a 3.15M-parameter student trained with Depth Anything V2 Small
-nearly reaches the accuracy of the same student trained on five times more labels, and the gain is stable
-across labeled subsets, student sizes, learning rates and regularizers, as long as the teacher loss has
-enough weight. Its source is clear: the teacher supervises
-the unlabeled images and keeps the student from memorizing its few labels, and it mostly improves
-the shape of the depth map, while the metric scale must come from the labels. The value of the
-teacher falls as labels are added, and a constant teacher weight eventually hurts; letting the
-teacher fade out and keeping it off labeled images avoids this.
+nearly reaches the same student trained on five times more labels, across labeled subsets, student
+sizes, learning rates and regularizers, as long as the teacher loss has enough weight. The teacher
+supervises the unlabeled images and keeps the student from memorizing its few labels; it mostly
+improves the shape, while the metric scale must come from the labels. Its value falls as labels are
+added, and a constant teacher weight eventually hurts; fading the teacher out and keeping it off
+labeled images avoids this.
 
-\paragraph{Future work.} (1) A budget-aware schedule that keeps the teacher on labeled images when
-labels are very few and turns it off when they are many. (2) Better scale, the error the teacher
-cannot fix: a teacher fine-tuned on the same labels already helps on validation
-(Section~\ref{sec:finetuned}) and should be checked on the test set. (3) A teacher loss in depth
-rather than inverse depth, to remove the loss beyond 6\,m. (4) Larger students, confirmed on the test
-set with several seeds.
+\paragraph{Future work.} (1) A budget-aware schedule that keeps the teacher on labeled images only
+when labels are very few. (2) Better scale: a teacher fine-tuned on the same labels already helps on
+validation (Section~\ref{sec:finetuned}) and should be checked on the test set. (3) A teacher loss in
+depth rather than inverse depth, for far pixels. (4) Larger and transformer students, on the test set
+with several seeds.
 
 %--------------------------------------------------------------------
 \section*{Code and Acknowledgements}
 
-All code was written for this project and is in the repository given in the introduction. It uses
-PyTorch and torchvision~\cite{paszke2019} (ImageNet-pretrained MobileNetV3 and EfficientNet
-encoders), Hugging Face Transformers~\cite{wolf2020} (Depth Anything V2 weights from the
-authors' release~\cite{yang2024dav2}), the DenseDepth copy of NYU Depth V2~\cite{alhashim2018},
-images from Places365~\cite{zhou2018}, and
-the loss designs of Eigen et al.~\cite{eigen2014} and MiDaS~\cite{ranftl2022}. Training ran on
-Google Colab (NVIDIA L4) and an Apple M4 Pro laptop. The 1\%, 5\% and 25\% students are shared at
-\url{https://huggingface.co/oguzkagangocmez/kd-depth-students}.
+All code was written for this project (repository in the introduction). It uses PyTorch and
+torchvision~\cite{paszke2019} (MobileNetV3 and EfficientNet encoders), timm~\cite{wightman2019}
+(TinyViT), Hugging Face Transformers~\cite{wolf2020} (Depth Anything V2~\cite{yang2024dav2}), the
+DenseDepth copy of NYU Depth V2~\cite{alhashim2018}, Places365~\cite{zhou2018}, and the losses of
+Eigen et al.~\cite{eigen2014} and MiDaS~\cite{ranftl2022}. Training ran on Google Colab (L4) and an
+Apple M4 Pro. The 1\%, 5\% and 25\% students: \url{https://huggingface.co/oguzkagangocmez/kd-depth-students}.
 
 %--------------------------------------------------------------------
 \begin{thebibliography}{99}
@@ -888,6 +881,16 @@ In \emph{ICML}, 2019.
 M.~Tan and Q.~V.~Le.
 EfficientNetV2: Smaller models and faster training.
 In \emph{ICML}, 2021.
+
+\bibitem{wightman2019}
+R.~Wightman.
+PyTorch image models.
+\url{https://github.com/huggingface/pytorch-image-models}, 2019.
+
+\bibitem{wu2022tinyvit}
+K.~Wu, J.~Zhang, H.~Peng, M.~Liu, B.~Xiao, J.~Fu, and L.~Yuan.
+TinyViT: Fast pretraining distillation for small vision transformers.
+In \emph{ECCV}, 2022.
 
 \bibitem{liu2019}
 Y.~Liu, K.~Chen, C.~Liu, Z.~Qin, Z.~Luo, and J.~Wang.
