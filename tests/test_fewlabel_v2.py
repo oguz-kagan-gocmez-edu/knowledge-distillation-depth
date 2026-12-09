@@ -12,7 +12,8 @@ import torch
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "fewlabel_v2.py"
 BASE = ["--data", "dummy", "--device", "cpu", "--student", "tiny", "--pool", "32", "--n-val", "16",
-        "--labeled", "25%", "--recipes", "gt,semi_edge", "--steps", "8", "--eval-every", "4"]
+        "--labeled", "25%", "--recipes", "gt,semi_edge", "--steps", "8", "--eval-every", "4",
+        "--batch-size", "2"]
 
 
 def run(tmp, *extra):
