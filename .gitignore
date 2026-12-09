@@ -46,3 +46,6 @@ hf_export/
 places_indoor*.zip
 val_large/
 *.tar
+
+# Paper PDFs (arXiv licenses do not allow redistribution; fetch them with papers/fetch.sh)
+papers/*.pdf
