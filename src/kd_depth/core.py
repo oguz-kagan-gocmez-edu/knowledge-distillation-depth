@@ -538,12 +538,16 @@ def depth_metrics(preds, gts):
 
 
 @torch.no_grad()
-def predict(model, rgb, device, bs=16):
+def predict(model, rgb, device, bs=16, flip=False):
+    """Depth for uint8 images (N, H, W, 3); flip=True averages with the prediction of the mirror image."""
     model.eval()
     out = []
     for i in range(0, len(rgb), bs):
         x = torch.from_numpy(np.array(rgb[i:i + bs])).permute(0, 3, 1, 2).float().div(255).to(device)
-        out.append(model(x).float().cpu().numpy())
+        y = model(x).float()
+        if flip:
+            y = (y + model(x.flip(-1)).float().flip(-1)) / 2
+        out.append(y.cpu().numpy())
     return np.concatenate(out)
 
 

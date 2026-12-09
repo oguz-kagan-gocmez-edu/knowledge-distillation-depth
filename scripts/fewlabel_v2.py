@@ -440,7 +440,7 @@ def run_signature(recipe, n_lab, seed, n_pool, args):
 OPTIONAL_DEFAULTS = {"teacher_decay": 0.0, "label_subset": 0, "aug": False,
                      "weight_decay": 1e-4, "dropout": 0.0, "pool_gt": False, "lambda_t_lab": 1.0,
                      "teacher_floor": 0.0, "ema": 0.0, "enc_lr": 1.0, "strong_aug": False,
-                     "lambda_f": 0.0, "teacher_file": None, "teacher_metric": False}
+                     "lambda_f": 0.0, "teacher_file": None, "teacher_metric": False, "flip_eval": False}
 
 
 def augment(x, d, t, gen, max_scale=1.25):
@@ -685,7 +685,7 @@ def train_run(recipe, n_lab, seed, pool, val, args, device, extra=None):
             el = time.perf_counter() - t_start
             print(f"    ~{el / 50 * (args.steps - start + 1) / 60:.0f} min left for this run")
         if step % args.eval_every == 0 or step == args.steps:
-            p_val = fz.predict(evaluated, val["rgb"], device)
+            p_val = fz.predict(evaluated, val["rgb"], device, flip=args.flip_eval)
             m = fz.depth_metrics(p_val, val["depth"])
             m["scale"] = scale_ratio(p_val, val["depth"])
             m["silog"] = val_silog(p_val, val["depth"])
@@ -710,7 +710,7 @@ def train_run(recipe, n_lab, seed, pool, val, args, device, extra=None):
 
     final_state = {k: v.detach().cpu().clone() for k, v in evaluated.state_dict().items()}
     model.load_state_dict(best_state)
-    preds = fz.predict(model, val["rgb"], device)
+    preds = fz.predict(model, val["rgb"], device, flip=args.flip_eval)
     seconds = spent + time.perf_counter() - t_start
     if done is not None:
         # keep both models so they can be evaluated on the test set later
@@ -792,6 +792,9 @@ def main():
     ap.add_argument("--teacher-metric", action="store_true",
                     help="with --teacher-file: the teacher loss compares depth in meters (log L1), so the "
                          "teacher also sets the scale; without it the loss stays scale-and-shift free")
+    ap.add_argument("--flip-eval", action="store_true",
+                    help="validate on the average of each image's and its mirror image's prediction "
+                         "(test-time flip, as in DenseDepth); also picks the best checkpoint with it")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--out", default="results/fewlabel_v2")
     ap.add_argument("--cache-dir", default="cache",

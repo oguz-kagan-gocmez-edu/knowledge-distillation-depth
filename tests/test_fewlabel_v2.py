@@ -628,3 +628,19 @@ def test_export_refuses_timm_students(tmp_path):
     assert mod.infer_size(Student("base", pretrained=False).state_dict()) == "base"
     with pytest.raises(SystemExit, match="timm students"):
         mod.infer_size(Student("tinyvit", pretrained=False).state_dict())
+
+
+def test_flip_eval_is_mirror_consistent_and_changes_validation(tmp_path):
+    from kd_depth.core import H, Student, W, predict
+    m = Student("small", pretrained=False)
+    rgb = (np.random.default_rng(0).random((2, H, W, 3)) * 255).astype(np.uint8)
+    plain, flipped = predict(m, rgb, "cpu"), predict(m, rgb, "cpu", flip=True)
+    mirrored = predict(m, rgb[:, :, ::-1].copy(), "cpu", flip=True)
+    assert not np.allclose(plain, flipped)
+    assert np.allclose(flipped, mirrored[:, :, ::-1], atol=1e-5)      # the average is mirror-symmetric
+
+    run(tmp_path, "--out", str(tmp_path / "a"), "--recipes", "gt")
+    run(tmp_path, "--out", str(tmp_path / "b"), "--recipes", "gt", "--flip-eval")
+    a, b = results(tmp_path / "a"), results(tmp_path / "b")
+    assert a.keys() == b.keys() == {"8/gt"}
+    assert a["8/gt"]["mean"]["AbsRel"] != b["8/gt"]["mean"]["AbsRel"]
