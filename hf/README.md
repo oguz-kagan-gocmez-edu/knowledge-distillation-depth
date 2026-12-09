@@ -57,7 +57,7 @@ On the same validation set the small student gets 0.159 with 5% labels and 0.153
 so `v2s-5pct` is better than the small student trained on all labels. With three seeds the
 `b3-5pct` recipe gives 0.149 ± 0.002; seed 0, shared here, is the best of the three. "Strong
 perturbation" means color changes and blur on the student's input for the unlabeled images, while
-the teacher's target comes from the clean image.
+the teacher's target comes from the clean image, as in Depth Anything (Yang et al., CVPR 2024).
 
 ## Which variant
 
@@ -113,8 +113,9 @@ student size, parameter count and validation metrics.
   | `b3-*` | 11.28M | 2.95 | 16.7 ms |
   | `v2s-*` | 20.70M | 6.66 | 20.7 ms |
 - **Training:**
-  - Losses: scale-invariant log loss (SILog) on labeled images; scale- and shift-invariant L1 to
-    the teacher's inverse depth on all images; a multi-scale gradient-matching edge loss.
+  - Losses: the scale-invariant log loss (SILog) of Eigen et al. (2014) on labeled images; on all
+    images, the scale- and shift-invariant L1 to the teacher's inverse depth and the multi-scale
+    gradient-matching edge loss, both from MiDaS (Ranftl et al., 2022).
   - Schedule: 24k steps, batch 8, AdamW with a one-cycle schedule.
   - `small-5pct`, `small-25pct`, `b3-5pct` and `v2s-5pct`: the teacher's weight falls to 0 over
     the second half, and the teacher is off on labeled images.
@@ -153,6 +154,24 @@ If you use these models, please cite the works they build on:
   title     = {Depth Anything V2},
   author    = {Yang, Lihe and Kang, Bingyi and Huang, Zilong and Zhao, Zhen and Xu, Xiaogang and Feng, Jiashi and Zhao, Hengshuang},
   booktitle = {NeurIPS},
+  year      = {2024}
+}
+@inproceedings{eigen2014depth,
+  title     = {Depth Map Prediction from a Single Image using a Multi-Scale Deep Network},
+  author    = {Eigen, David and Puhrsch, Christian and Fergus, Rob},
+  booktitle = {NeurIPS},
+  year      = {2014}
+}
+@article{ranftl2022midas,
+  title     = {Towards Robust Monocular Depth Estimation: Mixing Datasets for Zero-Shot Cross-Dataset Transfer},
+  author    = {Ranftl, Ren{\'e} and Lasinger, Katrin and Hafner, David and Schindler, Konrad and Koltun, Vladlen},
+  journal   = {IEEE TPAMI},
+  year      = {2022}
+}
+@inproceedings{yang2024depthanything,
+  title     = {Depth Anything: Unleashing the Power of Large-Scale Unlabeled Data},
+  author    = {Yang, Lihe and Kang, Bingyi and Huang, Zilong and Xu, Xiaogang and Feng, Jiashi and Zhao, Hengshuang},
+  booktitle = {CVPR},
   year      = {2024}
 }
 @inproceedings{silberman2012nyu,
