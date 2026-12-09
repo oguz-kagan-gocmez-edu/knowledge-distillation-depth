@@ -34,6 +34,7 @@ os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 import argparse
 import importlib.util
 import json
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -130,24 +131,50 @@ def autocast(device):
     return torch.autocast("cuda", dtype=torch.bfloat16, enabled=bf16)
 
 
-def load_images(src, positions, size):
-    """Images at the input size, depth at the input size (for training) and at 256x192 (for
-    scoring), for the given positions of a source in its own order."""
-    want, last = set(int(i) for i in positions), max(positions)
-    rgbs, depths, small = {}, {}, {}
+# above this many bytes the labeled images go to files on disk instead of memory: with all NYU labels
+# (46,248 images at 392x518) they take ~47 GB, more than a Colab machine has
+MAX_IN_MEMORY = 8e9
+
+
+def images_bytes(n, size):
+    """Bytes of n labeled images and their depth at the input size (uint8 RGB + float16 depth)."""
+    return n * size[0] * size[1] * (3 + 2)
+
+
+def load_images(src, positions, size, small=True, store=None):
+    """Images at the input size, depth at the input size (for training) and, with small=True, at
+    256x192 (for scoring; None otherwise), for the given positions of a source, in that order.
+    With store (a folder), the arrays are .npy files there, read from disk as needed."""
+    order = [int(i) for i in positions]
+    slot, last = {p: j for j, p in enumerate(order)}, max(order)
     h, w = size
+
+    def array(name, shape, dtype):
+        if store is None:
+            return np.empty(shape, dtype)
+        Path(store).mkdir(parents=True, exist_ok=True)
+        return np.lib.format.open_memmap(Path(store) / f"{name}.npy", mode="w+", dtype=dtype, shape=shape)
+
+    n = len(order)
+    rgbs = array("rgb", (n, h, w, 3), np.uint8)
+    depths = array("depth", (n, h, w), np.float16)
+    smalls = np.empty((n, H, W), np.float32) if small else None
+    found, t0 = 0, time.perf_counter()
     for i, (im, dep) in enumerate(src()):
-        if i in want:
-            rgbs[i] = to_input([im], size)[0]
-            depths[i] = np.asarray(Image.fromarray(dep).resize((w, h), Image.NEAREST), np.float16)
-            small[i] = np.asarray(Image.fromarray(dep).resize((W, H), Image.NEAREST), np.float32)
+        j = slot.get(i)
+        if j is not None:
+            rgbs[j] = to_input([im], size)[0]
+            depths[j] = np.asarray(Image.fromarray(dep).resize((w, h), Image.NEAREST), np.float16)
+            if small:
+                smalls[j] = np.asarray(Image.fromarray(dep).resize((W, H), Image.NEAREST), np.float32)
+            found += 1
+            if found % 5000 == 0:
+                print(f"    {found}/{n} images ({time.perf_counter() - t0:.0f}s)", flush=True)
         if i >= last:
             break
-    order = [int(i) for i in positions]
-    if len(rgbs) != len(order):
-        raise SystemExit(f"expected {len(order)} images, found {len(rgbs)}")
-    return (np.stack([rgbs[i] for i in order]), np.stack([depths[i] for i in order]),
-            np.stack([small[i] for i in order]))
+    if found != n:
+        raise SystemExit(f"expected {n} images, found {found}")
+    return rgbs, depths, smalls
 
 
 def train(model, lab, val, args, device, ckpt):
@@ -285,9 +312,16 @@ def main():
         best, hist, seconds = c["best"], c["history"], c["seconds"]
         print(f"    already fine-tuned (from {ckpt.name})")
     else:
-        lab = load_images(pool_src, lab_pos, size)
+        store = None
+        if images_bytes(len(lab_pos), size) > MAX_IN_MEMORY:
+            store = Path(args.cache_dir) / f"tmp_{name}"
+            print(f"    {len(lab_pos)} images take ~{images_bytes(len(lab_pos), size) / 1e9:.0f} GB: "
+                  f"kept on disk in {store}")
+        lab = load_images(pool_src, lab_pos, size, small=False, store=store)
         best, hist, seconds = train(model, lab, val_imgs, args, device, ckpt)
         del lab
+        if store is not None:
+            shutil.rmtree(store)
     print(f"  best: step {best['step']}, val AbsRel {best['AbsRel']:.3f}, RMSE {best['RMSE']:.3f}, "
           f"d1 {best['delta1']:.3f}")
 

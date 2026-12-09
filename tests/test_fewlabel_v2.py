@@ -645,3 +645,19 @@ def test_flip_eval_is_mirror_consistent_and_changes_validation(tmp_path):
     a, b = results(tmp_path / "a"), results(tmp_path / "b")
     assert a.keys() == b.keys() == {"8/gt"}
     assert a["8/gt"]["mean"]["AbsRel"] != b["8/gt"]["mean"]["AbsRel"]
+
+
+def test_finetune_images_on_disk_match_memory(tmp_path):
+    from kd_depth.core import iter_dummy
+    path = ROOT / "scripts" / "finetune_teacher.py"
+    spec = importlib.util.spec_from_file_location("finetune_teacher", path)
+    ft = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ft)
+    src, pos, size = (lambda: iter_dummy("train", 12, 0)), np.array([7, 2, 9]), (28, 42)
+    x_mem, d_mem, s_mem = ft.load_images(src, pos, size)
+    x_disk, d_disk, s_disk = ft.load_images(src, pos, size, small=False, store=tmp_path / "tmp")
+    assert isinstance(x_disk, np.memmap) and s_disk is None and s_mem.shape == (3, 192, 256)
+    assert np.array_equal(x_mem, x_disk) and np.array_equal(d_mem, d_disk)
+    assert x_mem.shape == (3, 28, 42, 3) and not np.array_equal(x_mem[0], x_mem[1])
+    # all NYU labels at 392x518 must not be held in memory
+    assert ft.images_bytes(46248, (392, 518)) > ft.MAX_IN_MEMORY > ft.images_bytes(2312, (392, 518))
