@@ -91,6 +91,8 @@ depth = modeling.predict(model, Image.open("room.jpg"))   # HxW numpy array, met
 
 ## Citation
 
+These models build on the following papers: [Depth Anything V2](https://arxiv.org/abs/2406.09414), [Depth Anything](https://arxiv.org/abs/2401.10891), [MiDaS](https://arxiv.org/abs/1907.01341), [Eigen et al.](https://arxiv.org/abs/1406.2283), [FastDepth](https://arxiv.org/abs/1903.03273), [DenseDepth](https://arxiv.org/abs/1812.11941), [EfficientNetV2](https://arxiv.org/abs/2104.00298). NYU Depth V2 (Silberman et al., ECCV 2012) is not on arXiv.
+
 ```bibtex
 @inproceedings{yang2024depthanythingv2,
   title     = {Depth Anything V2},
