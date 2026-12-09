@@ -69,6 +69,8 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `vit_1_final` | TinyViT at 1%: E4 + EMA and E1 with seeds 1 and 2 (`tinyvit_ema_1_seeds`, `tinyvit_e1_1_seeds`), and E4 + EMA with the fine-tuned metric teacher (`tinyvit_ftm_ema_1`); validation only | 6k + 24k | 5 | ~3 (incl. one fine-tuning and one pass over the pool) | done: E4 + EMA 0.163 ± 0.002 (final 0.165), E1 0.174 ± 0.001 over seeds 0–2; with the fine-tuned metric teacher 0.145 (final 0.145) |
 | `vit11` | TinyViT-11M (`--student tinyvit11`, 10.9M, the size of b3): E1 at 1% and 5% (`tinyvit11_e1_1_5`), E4 + EMA at 1% (`tinyvit11_ema_1`) and the best 5% recipe (`tinyvit11_best_5`); validation only | 24k | 4 | ~4–5 | to run |
 | `mvit` | MobileViTv2-1.0 (`--student mvitv2`, 4.6M, the size of TinyViT-5M): the same four runs (`mvitv2_e1_1_5`, `mvitv2_ema_1`, `mvitv2_best_5`); validation only | 24k | 4 | ~3–4 | to run |
+| `beat_small` | the small student with all labels, 48k steps, EMA and mirror-image validation (`--flip-eval`): labels only (`small_long_100`) and E4 from the teacher fine-tuned on all labels, in meters (`small_ftm_100`); validation only | 24k + 48k | 1 + 2 | ~3 (incl. fine-tuning the teacher on all labels and one pass over the pool) | to run |
+| `beat_v2s` | the same two runs with the v2s student (`v2s_long_100`, `v2s_ftm_100`); validation only | 48k | 2 | ~4 | to run |
 | `finetuned` | the teacher fine-tuned to metric depth on the same 1% and 5% labels (`scripts/finetune_teacher.py`), then E4 from it with the teacher in meters (`ftm_*`) or shape only (`fts_*`); validation only | 6k + 24k | 2 + 4 | 3–4 (+ two passes over the pool) | done: `ftm` 0.162 and 0.155, `fts` 0.166 and 0.155 (E4: 0.176, 0.170) |
 | `tbase_v2s` | the v2s student with the Base teacher: the best 5% recipe (`v2s_best_5_tbase`) and E4 at 1% and 5% (`v2s_e4_1_5_tbase`); validation only | 24k | 3 | 2.5–3 | done: best recipe 0.142, E4 0.162 and 0.151 (Small teacher: 0.142, 0.161, 0.151); not released |
 | `reg_1_aug` | E1 vs E4 at 1% with `--aug` (random zoom-in crop with depth divided by the zoom, color jitter) | 24k | 2 | 1 | done |
@@ -413,3 +415,34 @@ attention, has a stride-2 feature map that feeds the decoder's last skip (TinyVi
 pretrained on ImageNet-1k only, while TinyViT was distilled from a model trained on ImageNet-22k. Both
 groups use the TinyViT recipes, so their results line up with `tinyvit_1_5`, `vit_1_final` and
 `tinyvit_best_5` (seed 0). The two groups can run at the same time on two L4 sessions.
+
+**Why `beat_small` and `beat_v2s`:** the published small models we compare with train differently from
+our runs, not on other NYU images (see `papers/README.md`). Hu et al.'s 1.7M student reaches δ1 0.802
+with NYU labels alone, close to our small student's 0.794; it gets to 0.837 through a teacher trained
+on NYU in meters and 204K extra ScanNet images. DenseDepth (0.846) trains for about 160 epochs at
+640×480 with a 42.6M model and averages each test prediction with that of the mirror image. With all
+labels our runs see about 4 epochs (24k steps of 8 images), and the small, b3 and v2s students are
+still improving when the run ends. These groups test the parts that fit this project's setting, NYU
+only:
+- twice the steps with EMA (the `*_long_100` runs, labels only);
+- a teacher fine-tuned on all labels that sets the scale (`--teacher-metric`), the change that helped
+  most at 1% and 5% (the `*_ftm_100` runs). `ft-small-lab46248` is fine-tuned for 24k steps instead of
+  6k, as all labels take longer to cover;
+- mirror-image averaging, in validation (`--flip-eval`, also used to pick the best checkpoint) and on
+  the test set (`evaluate_test.py --flip`, set `TEST_ARGS = "--flip"` in the notebook).
+
+Run `beat_small` first: it fine-tunes the teacher (~40 min) and writes its depth for the pool (~12
+min), which `beat_v2s` then reads from Drive. The two groups can run at the same time once the teacher
+is on Drive.
+
+**Test set for `beat_small` and `beat_v2s` (fixed before the runs):** these runs come after the single
+test evaluation of the main study, so their test results are a second, separate evaluation and are
+reported as such. The rule is set here before any of them has finished:
+- Every run of both groups is evaluated, best checkpoint only, so no run is left out
+  after seeing its test score. Which result goes into the comparison is chosen on validation only.
+- Each is evaluated twice, with and without mirror-image averaging (`TEST_ARGS = "--which best"`
+  and `"--which best --flip"`), and both numbers are reported. Only the flipped one is compared with DenseDepth, which
+  averages too; the others are compared without it.
+- Settings: `EVAL_RUNS = ["small_long_100", "small_ftm_100", "v2s_long_100", "v2s_ftm_100"]`,
+  `TEST_NAME = "beat"` for the plain run and `"beat_flip"` with `--flip`.
+- No setting is changed or rerun after the test results are seen.

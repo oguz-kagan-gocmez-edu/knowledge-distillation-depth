@@ -103,13 +103,17 @@ def image_metrics(p, g):
 
 
 @torch.no_grad()
-def evaluate(model, rgb, depth, device, bs=16):
-    """Per-image metrics averaged over the test set (ranges: over images that have such pixels)."""
+def evaluate(model, rgb, depth, device, bs=16, flip=False):
+    """Per-image metrics averaged over the test set (ranges: over images that have such pixels).
+    flip=True averages each prediction with that of the mirror image (test-time flip)."""
     model.eval()
     acc = {}
     for i in range(0, len(rgb), bs):
         x = torch.from_numpy(np.array(rgb[i:i + bs])).permute(0, 3, 1, 2).float().div(255).to(device)
-        pred = model(x).float().unsqueeze(1)
+        pred = model(x).float()
+        if flip:
+            pred = (pred + model(x.flip(-1)).float().flip(-1)) / 2
+        pred = pred.unsqueeze(1)
         pred = F.interpolate(pred, size=(480, 640), mode="bilinear", align_corners=False)
         pred = pred[:, 0, CROP[0], CROP[1]].cpu().numpy()
         for p, g in zip(pred, depth[i:i + bs]):
@@ -161,6 +165,8 @@ def main():
     ap.add_argument("--data", default="data/nyu_data", help="DenseDepth zip or folder (with nyu2_test.csv)")
     ap.add_argument("--ckpt-dir", nargs="+", help="folder(s) with .done.pt files")
     ap.add_argument("--which", default="best,final", help="best and/or final model of each run")
+    ap.add_argument("--flip", action="store_true",
+                    help="average each prediction with that of the mirror image (test-time flip)")
     ap.add_argument("--out", default="results/test")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--teacher", choices=["small", "base", "large"],
@@ -216,13 +222,13 @@ def main():
                     continue
                 model = fz.Student(sig["student"], pretrained=False).to(device)
                 model.load_state_dict(state)
-                m = evaluate(model, rgb, depth, device)
+                m = evaluate(model, rgb, depth, device, flip=args.flip)
                 runs.append({"file": str(f), "group": f.parent.name, "model": w, "recipe": sig["recipe"],
                              "n_lab": sig["n_lab"],
                              "seed": sig["train_seed"], "student": sig["student"],
                              "label_subset": sig.get("label_subset", 0),
                              "teacher_decay": sig.get("teacher_decay", 0.0), "steps": sig["steps"],
-                             "metrics": m})
+                             "flip": args.flip, "metrics": m})
                 print(f"  {f.parent.name}/{f.name} [{w}]  AbsRel {m['raw']['AbsRel']:.3f}  "
                       f"RMSE {m['raw']['RMSE']:.3f}  d1 {m['raw']['delta1']:.3f}  "
                       f"(aligned AbsRel {m['aligned']['AbsRel']:.3f})")
