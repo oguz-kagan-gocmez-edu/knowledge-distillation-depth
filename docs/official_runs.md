@@ -434,3 +434,15 @@ only:
 Run `beat_small` first: it fine-tunes the teacher (~40 min) and writes its depth for the pool (~12
 min), which `beat_v2s` then reads from Drive. The two groups can run at the same time once the teacher
 is on Drive.
+
+**Test set for `beat_small` and `beat_v2s` (fixed before the runs):** these runs come after the single
+test evaluation of the main study, so their test results are a second, separate evaluation and are
+reported as such. The rule is set here before any of them has finished:
+- Every run of both groups is evaluated, best checkpoint only, so no run is left out
+  after seeing its test score. Which result goes into the comparison is chosen on validation only.
+- Each is evaluated twice, with and without mirror-image averaging (`TEST_ARGS = "--which best"`
+  and `"--which best --flip"`), and both numbers are reported. Only the flipped one is compared with DenseDepth, which
+  averages too; the others are compared without it.
+- Settings: `EVAL_RUNS = ["small_long_100", "small_ftm_100", "v2s_long_100", "v2s_ftm_100"]`,
+  `TEST_NAME = "beat"` for the plain run and `"beat_flip"` with `--flip`.
+- No setting is changed or rerun after the test results are seen.
