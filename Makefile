@@ -18,7 +18,7 @@ lint:
 	$(PY) -m ruff check .
 
 test:
-	$(PY) -m pytest -q tests
+	$(PY) -m pytest -q $(PYTEST_ARGS) tests
 
 figures:
 	$(PY) scripts/make_figures.py --out figures
