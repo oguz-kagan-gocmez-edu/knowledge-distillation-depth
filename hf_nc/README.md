@@ -37,7 +37,11 @@ only**.
 | `v2s-5pct-tbase` | EfficientNetV2-S, 20.70M | 5% (2,312) | teacher fades out, off on labeled images, strong perturbation | TBD | TBD | TBD | 0.142 |
 
 Validation: 1,000 images from 25 rooms held out of training, 256×192, raw metric depth (no per-image
-scaling). Lower AbsRel is better.
+scaling). Lower AbsRel is better. Training is the same as in the MIT repository: the scale-invariant
+log loss of Eigen et al. (2014) on labeled images, and the scale- and shift-invariant and
+gradient-matching losses of MiDaS (Ranftl et al., 2022) to the teacher. Strong perturbation, as in
+Depth Anything (Yang et al., CVPR 2024), means color changes and blur on the student's input for the
+unlabeled images, while the teacher's target comes from the clean image.
 
 ## Use
 
@@ -87,11 +91,31 @@ depth = modeling.predict(model, Image.open("room.jpg"))   # HxW numpy array, met
 
 ## Citation
 
+These models build on the following papers: [Depth Anything V2](https://arxiv.org/abs/2406.09414), [Depth Anything](https://arxiv.org/abs/2401.10891), [MiDaS](https://arxiv.org/abs/1907.01341), [Eigen et al.](https://arxiv.org/abs/1406.2283), [FastDepth](https://arxiv.org/abs/1903.03273), [DenseDepth](https://arxiv.org/abs/1812.11941), [EfficientNetV2](https://arxiv.org/abs/2104.00298). NYU Depth V2 (Silberman et al., ECCV 2012) is not on arXiv.
+
 ```bibtex
 @inproceedings{yang2024depthanythingv2,
   title     = {Depth Anything V2},
   author    = {Yang, Lihe and Kang, Bingyi and Huang, Zilong and Zhao, Zhen and Xu, Xiaogang and Feng, Jiashi and Zhao, Hengshuang},
   booktitle = {NeurIPS},
+  year      = {2024}
+}
+@inproceedings{eigen2014depth,
+  title     = {Depth Map Prediction from a Single Image using a Multi-Scale Deep Network},
+  author    = {Eigen, David and Puhrsch, Christian and Fergus, Rob},
+  booktitle = {NeurIPS},
+  year      = {2014}
+}
+@article{ranftl2022midas,
+  title     = {Towards Robust Monocular Depth Estimation: Mixing Datasets for Zero-Shot Cross-Dataset Transfer},
+  author    = {Ranftl, Ren{\'e} and Lasinger, Katrin and Hafner, David and Schindler, Konrad and Koltun, Vladlen},
+  journal   = {IEEE TPAMI},
+  year      = {2022}
+}
+@inproceedings{yang2024depthanything,
+  title     = {Depth Anything: Unleashing the Power of Large-Scale Unlabeled Data},
+  author    = {Yang, Lihe and Kang, Bingyi and Huang, Zilong and Xu, Xiaogang and Feng, Jiashi and Zhao, Hengshuang},
+  booktitle = {CVPR},
   year      = {2024}
 }
 @inproceedings{silberman2012nyu,
