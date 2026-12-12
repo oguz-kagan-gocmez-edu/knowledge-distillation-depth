@@ -181,13 +181,16 @@ depth = modeling.predict(model, Image.open("room.jpg"))   # HxW numpy array, met
 ```
 
 On NYU test image 432, with the teacher for comparison (`python scripts/example_figure.py --data
-data/nyu_data`). The image was picked among those where the students do well (AbsRel 0.07–0.08,
-against 0.17–0.18 on average); the evenly spaced, unpicked images are in the qualitative figure
-above. The teacher gives relative depth only, so it is drawn after a per-image scale and shift to
-the real depth. The students get the layout and the metric scale right but are much smoother than
-the teacher: they work at 256×192 with a small decoder, the price of being 8× smaller and 5× faster.
+data/nyu_data`). The image was picked among those where the three small students do well (AbsRel
+0.07–0.08, against 0.17–0.18 on average); the evenly spaced, unpicked images are in the qualitative
+figure above. The teacher gives relative depth only, so it is drawn after a per-image scale and shift
+to the real depth. The small students get the layout and the metric scale right but are much smoother
+than the teacher: they work at 256×192 with a small decoder, the price of being 8× smaller and 5×
+faster. The b3 and v2s students were added after the image was picked. They draw sharper edges, but
+the two trained on 5% labels put the closed white door 7–8 m away, where the teacher and the other
+students see about 3 m: a better validation score does not mean fewer mistakes on every image.
 
-![Input image, the teacher and the three students](figures/example.png)
+![Input image, the teacher and the six students](figures/example.png)
 
 ### Export
 
