@@ -49,3 +49,6 @@ val_large/
 
 # Paper PDFs (arXiv licenses do not allow redistribution; fetch them with papers/fetch.sh)
 papers/*.pdf
+
+# test_project/: local tryout of the published models on personal photos, never pushed
+test_project/
