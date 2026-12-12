@@ -88,15 +88,21 @@ scripts/             experiment entry points
   make_figures.py      report figures from results/ (make figures)
   measure_speed.py     parameters, FLOPs and latency of the teacher and the students
   qualitative.py       test images with the real depth, the teacher and the students
+  finetune_teacher.py  the teacher fine-tuned to metric depth on the labeled images
+  prepare_places.py    indoor Places365 images packed as extra unlabeled images (--extra-pool)
   export_hf.py         trained students -> .safetensors + model card for Hugging Face
   example_figure.py    input + prediction of a shared model, for the usage example above
   fewlabel_v1.py       first version, kept for reproducibility
 notebooks/           colab_run.ipynb: long runs on a Colab GPU, with checkpoints on Drive
 hf/                  model card and standalone loader (modeling.py) for the exported students
+hf_nc/               model card and license for students of the CC BY-NC teachers (none released)
 tests/               unit tests (resume, cache reuse, label budgets, export)
 results/             one folder per run: report.json, examples.png, run.log
 figures/             report figures (PNG + PDF), made from results/
 docs/proposal/       proposal (LaTeX + PDF)
+docs/report/         final report (LaTeX + PDF)
+docs/official_runs.md  plan and status of every official run group
+papers/              sources of the published NYU numbers; fetch.sh downloads the PDFs (not in git)
 data/                NYU data (not in git)
 cache/               cached data + teacher outputs (not in git)
 ```
