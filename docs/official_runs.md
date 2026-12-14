@@ -446,6 +446,11 @@ Run `beat_small` first: it fine-tunes the teacher (~40 min) and writes its depth
 min), which `beat_v2s` then reads from Drive. The two groups can run at the same time once the teacher
 is on Drive.
 
+**Without Colab:** `scripts/run_beat.sh` runs the same steps with the same settings on a machine of
+your own (a test checks that they match the notebook): the teacher, the training runs and the test
+evaluation below, each resuming when started again. On an RTX 2080 Ti (11 GB) the teacher trains in
+float32, since that card has no bfloat16.
+
 **Test set for `beat_small` and `beat_v2s` (fixed before the runs):** these runs come after the single
 test evaluation of the main study, so their test results are a second, separate evaluation and are
 reported as such. The rule is set here before any of them has finished:
