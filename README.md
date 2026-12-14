@@ -89,6 +89,7 @@ scripts/             experiment entry points
   measure_speed.py     parameters, FLOPs and latency of the teacher and the students
   qualitative.py       test images with the real depth, the teacher and the students
   finetune_teacher.py  the teacher fine-tuned to metric depth on the labeled images
+  run_beat.sh          the all-label beat_small / beat_v2s runs on your own GPU, without Colab
   prepare_places.py    indoor Places365 images packed as extra unlabeled images (--extra-pool)
   export_hf.py         trained students -> .safetensors + model card for Hugging Face
   example_figure.py    input + prediction of a shared model, for the usage example above
