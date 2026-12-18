@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Size and speed of the teacher and the three students: parameters, GFLOPs and latency at batch 1.
+Size and speed of the teacher and the students: parameters, GFLOPs and latency at batch 1.
 
   students   256x192 input (the size they are trained and evaluated at)
   teacher    518x686, the input Depth Anything V2 gets for a 640x480 NYU image (short side 518,

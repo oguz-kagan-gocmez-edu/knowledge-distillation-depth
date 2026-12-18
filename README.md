@@ -4,171 +4,70 @@
 
 CS466 Deep Learning (Fall 2026) term project, Özyeğin University. Author: Oğuz Kağan Göçmez.
 
-A small student network (1–4M parameters) learns monocular depth on NYU Depth V2 from a
-few labeled images plus a large teacher (Depth Anything V2, 24.8M) on the unlabeled images.
-The goal is a model about 8× smaller than the teacher that runs in real time, and a study of
-**when the teacher helps and when it does not**.
+## What this is
 
-## Current status
+**The task.** Given one ordinary photo of a room, predict how far away every pixel is, in meters.
 
-The study is finished and the final report is in [docs/report/report.pdf](docs/report/report.pdf).
-Validation AbsRel of the 3.15M student (lower is better, the teacher gets 0.110):
+**The problem.** A network learns this from photos with measured depth ("labels"), and those are slow
+and expensive to collect. Large networks that need few labels exist, but they are slow.
 
-| Labeled images | Labels only (E1) | + teacher on unlabeled images (E4) | Change | E4 + teacher decay | Change | + GT mask | Change |
-|---|---|---|---|---|---|---|---|
-| 1% (462) | 0.199 | 0.176 | −11% | **0.175** | **−12%** | 0.189 | −5% |
-| 5% (2,312) | 0.166 | 0.170 | +2.5% | 0.163 | −2% | **0.159** | **−4%** |
-| 25% (11,562) | 0.156 | 0.168 | +8% | 0.159 | +2% | **0.154** | **−1%** |
-| 100% (46,248) | **0.153** | 0.164 | +7% | 0.157 | +3% | 0.157 | +3% |
+**The idea.** Use a large, already trained network as a **teacher**. It looks at thousands of photos
+that have no labels, and a small network, the **student**, learns to imitate it. A few labeled photos
+then teach the student real distances. This is called *knowledge distillation*.
 
-- With very few labels the teacher helps, on every labeled subset and student size tried.
-- The gain comes from the teacher's targets on the unlabeled images; the edge loss adds nothing measurable.
-- With more labels the teacher holds the student back.
-- Fading the teacher out over the second half of training (teacher decay) keeps the gain with few
-  labels and removes most of the harm with many.
-- Keeping the teacher off the labeled images (GT mask) gives the best 5% and 25% results, but at 1%
-  the teacher on the labeled images is what stops the student from memorizing them.
+**The question.** When does the teacher really help, and when does it not?
 
-**Test set** (654 NYU images, evaluated once at the end; 3 seeds where ± is shown):
+![A photo, the teacher's depth and the depth predicted by six students](figures/example.png)
 
-| Labeled images | Labels only (E1) | E4 | E4 + decay | E4 + decay + GT mask | Best vs E1 |
-|---|---|---|---|---|---|
-| 1% (462) | 0.195 ± 0.001 | **0.169 ± 0.003** | 0.177 | 0.188 | **−13%** |
-| 5% (2,312) | 0.166 ± 0.001 | 0.164 ± 0.001 | 0.159 | **0.158 ± 0.003** | **−5%** |
-| 25% (11,562) | 0.154 ± 0.000 | 0.157 | 0.153 | **0.151 ± 0.001** | −2% |
-| 100% (46,248) | **0.150** | 0.155 | 0.151 | 0.152 | – |
+*One photo, the teacher's depth and six students (bright = near, dark = far). The number in a name is
+the share of labeled photos used: `small-1pct` had 1%. This photo was picked because the small
+students do well on it; [photos that were not picked](results/README.md#examples-test) look worse on
+average. The dark areas in `b3-5pct` and `v2s-5pct` are mistakes: that door is about 3 m away.*
 
-With all labels the small student reaches AbsRel 0.150, RMSE 0.526 and δ1 0.794, in the range of
-published full-size models from 2015–2016 (see the comparison in the results file; the teacher,
-aligned per image to the real depth, gets 0.062). It has 8×
-fewer parameters and 144× fewer FLOPs than the teacher and runs in 8.5 ms on an M4 Pro GPU
-(teacher: 45 ms). With 1% labels the teacher mostly improves the shape of the depth map: after
-per-image scaling the error falls by 19%, so the metric scale still has to come from the labels.
+## Main result
 
-![Test AbsRel by label budget](figures/test_budget.png)
+**With labels for only 1% of the photos, the teacher cuts the student's error by 13%. With many labels
+it stops helping.** The student is 8× smaller than the teacher and 5× faster (8.5 ms against 45 ms per
+image on an Apple M4 Pro GPU).
 
-**After the test evaluation, on validation only** (best checkpoint; ± = three seeds, otherwise one seed):
+Average error on the 654 test photos (AbsRel: 0.15 means about 15% off; lower is better):
 
-| Student | Params | 1%: E1 | 1%: E4 | 5%: E1 | 5%: best recipe | 100%: E1 |
-|---|---|---|---|---|---|---|
-| small (MobileNetV3-L) | 3.15M | 0.199 ± 0.001 | 0.176 ± 0.001 | 0.166 ± 0.001 | 0.159 ± 0.001 | 0.153 |
-| b3 (EfficientNet-B3) | 11.28M | 0.183 | 0.165 | 0.152 ± 0.001 | 0.149 ± 0.002 | 0.144 |
-| v2s (EfficientNetV2-S) | 20.70M | 0.175 | 0.161 | 0.145 | 0.142 | **0.136** |
-| TinyViT-5M | 5.19M | 0.174 ± 0.001 | 0.163 ± 0.002 (EMA) | 0.147 ± 0.002 | **0.140 ± 0.002** | – |
+| Labeled photos | Student alone | Student + teacher | Change |
+|---|---|---|---|
+| 1% (462) | 0.195 | **0.169** | **−13%** |
+| 5% (2,312) | 0.166 | **0.158** | −5% |
+| 25% (11,562) | 0.154 | **0.151** | −2% |
+| 100% (46,248) | **0.150** | 0.151 | none |
 
-The best 5% recipe is E4 with teacher decay, GT mask and strong perturbation.
+Each row shows the best of three ways to use the teacher, because the best one depends on how many
+labels there are ([all of them](results/README.md#test-set)). The 1%, 5% and 25% rows are averages
+of three runs; the 100% row is one run.
 
-- Every student follows the same pattern: a clear gain from the teacher at 1%, and a smaller one at
-  5% with the best recipe. Larger CNNs gain less (−8% at 1% for v2s against −11% for small).
-- TinyViT is the strongest student of its size. Weight averaging (EMA, `--ema 0.999`) stops its
-  final model from losing the scale late in training.
-- Fine-tuning the teacher on the same labels first (`scripts/finetune_teacher.py`) and distilling
-  its metric depth gives the small student another 8–9% (0.162 at 1%, 0.155 at 5%). Combined with
-  TinyViT and EMA it reaches **0.145 with 1% labels**, as good as TinyViT trained on 5% labels alone.
-- Larger teachers (Depth Anything V2 Base and Large) do not help, and a feature loss on the
-  teacher's encoder adds little.
+What else the study found:
 
-Four evenly spaced test images, with the real depth, the teacher, the student with labels only (E1)
-and with the teacher (E4) at 1% labels, and E1 with all labels; the last two columns show the
-relative error of E1 and E4 at 1% (made by `scripts/qualitative.py`):
+- The teacher mostly improves the **shape** of the depth map. Real distances still have to come from
+  the labels.
+- The gain comes from the teacher's answers on the **unlabeled** photos.
+- Fading the teacher out during training, and ignoring it on labeled photos, removes most of the harm
+  it does when there are many labels.
+- Larger students are more accurate and gain less from the teacher. A larger teacher does not help.
 
-![Test images: real depth, teacher and students](figures/qualitative.png)
+The full story is in the [report (PDF)](docs/report/report.pdf).
 
-Details for every run are in [results/README.md](results/README.md); all figures are in
-[figures/](figures/).
+## Try a trained model
 
-## Repository layout
-
-```
-src/kd_depth/        shared code: data, teacher, Student model, losses, metrics, run info
-scripts/             experiment entry points
-  feasibility.py       full-label feasibility test (+ speed / FLOPs / compute estimates)
-  fewlabel_v2.py       few-label experiments E1–E4 (current)
-  evaluate_test.py     finished runs on the 654-image test set
-  make_figures.py      report figures from results/ (make figures)
-  measure_speed.py     parameters, FLOPs and latency of the teacher and the students
-  qualitative.py       test images with the real depth, the teacher and the students
-  finetune_teacher.py  the teacher fine-tuned to metric depth on the labeled images
-  run_beat.sh          the all-label beat_small / beat_v2s runs on your own GPU, without Colab
-  prepare_places.py    indoor Places365 images packed as extra unlabeled images (--extra-pool)
-  export_hf.py         trained students -> .safetensors + model card for Hugging Face
-  example_figure.py    input + prediction of a shared model, for the usage example above
-  fewlabel_v1.py       first version, kept for reproducibility
-notebooks/           colab_run.ipynb: long runs on a Colab GPU, with checkpoints on Drive
-hf/                  model card and standalone loader (modeling.py) for the exported students
-hf_nc/               model card and license for students of the CC BY-NC teachers (none released)
-tests/               unit tests (resume, cache reuse, label budgets, export)
-results/             one folder per run: report.json, examples.png, run.log
-figures/             report figures (PNG + PDF), made from results/
-docs/proposal/       proposal (LaTeX + PDF)
-docs/report/         final report (LaTeX + PDF)
-docs/official_runs.md  plan and status of every official run group
-papers/              sources of the published NYU numbers; fetch.sh downloads the PDFs (not in git)
-data/                NYU data (not in git)
-cache/               cached data + teacher outputs (not in git)
-```
-
-## Setup
+No dataset, training or GPU needed, and no need to clone this repository.
 
 ```bash
-git clone https://github.com/oguz-kagan-gocmez-edu/knowledge-distillation-depth.git
-cd knowledge-distillation-depth
-pip install -e ".[dev]"          # or: pip install -r requirements.txt
+pip install torch torchvision safetensors huggingface_hub pillow matplotlib
 ```
 
-Data: put the DenseDepth copy of NYU Depth V2 (50,688 train / 654 test images,
-`nyu_data.zip` or its extracted folder) at `data/nyu_data`. It is not in the repository.
-
-## Running
-
-All commands run from the repository root.
-
-```bash
-make test                                            # unit tests, ~2 min
-make smoke                                           # offline check of every script, ~2 min
-python scripts/fewlabel_v2.py --quick                # ~3 min on real data
-python scripts/fewlabel_v2.py                        # E1–E4 at 5% labels, ~40 min (M4 Pro)
-python scripts/fewlabel_v2.py --labeled 1%,5%,25%,100% --recipes gt,semi_edge --out results/sweep
-python scripts/fewlabel_v2.py --pool -1 --labeled 5% --ckpt-dir checkpoints/full   # all ~45K images
-python scripts/evaluate_test.py --ckpt-dir checkpoints/full --out results/test_full  # test set
-python scripts/feasibility.py --source densedepth --data-zip data/nyu_data
-```
-
-The first run on real data computes the teacher outputs and caches them in `cache/`.
-The 5,000-image runs use the original single-file cache; larger pools use a folder of `.npy`
-files read from disk on demand, so the full pool (~20 GB) needs little RAM.
-With `--ckpt-dir`, a run saves checkpoints every `--ckpt-every` steps; starting it again with the
-same arguments continues where it stopped, and finished runs are skipped.
-
-## Long runs on Colab
-
-Open [`notebooks/colab_run.ipynb`](notebooks/colab_run.ipynb) in Colab (File → Open notebook → GitHub),
-follow the one-time setup at the top (upload `nyu_data.zip` to a Drive folder, set `DRIVE` to it,
-pick an L4 GPU) and Run all. The first run (`RUN_NAME = "quick"`) checks the setup in a few minutes.
-Then set `RUN_NAME` to one of the report's run groups in `PRESETS`, or to a new name with your own
-`CUSTOM_ARGS`. Teacher outputs, checkpoints and results are kept on Drive, so after a disconnect
-Run all simply continues.
-
-| Recipe | ID | Training signal |
-|---|---|---|
-| `gt` | E1 | real depth on labeled images (baseline) |
-| `gt_t` | E2 | real depth + teacher, labeled images only |
-| `semi` | E3 | real depth on labeled images + teacher on all images |
-| `semi_edge` | E4 | E3 + edge (gradient-matching) loss |
-
-## Sharing the models
-
-The models are on Hugging Face: [oguzkagangocmez/kd-depth-students](https://huggingface.co/oguzkagangocmez/kd-depth-students).
-
-### Use a model
-
-Needs `torch`, `torchvision`, `safetensors` and `huggingface_hub`. The variants are `small-1pct`,
-`small-5pct` and `small-25pct` (test results in the report), and the larger `b3-5pct`, `v2s-5pct` and
-`v2s-100pct` (validation results only, trained after the test run).
+Put a photo of a room next to the script as `room.jpg` and run:
 
 ```python
 import importlib.util
 
+import matplotlib.pyplot as plt
 from huggingface_hub import hf_hub_download
 from PIL import Image
 
@@ -177,63 +76,161 @@ spec = importlib.util.spec_from_file_location("modeling", hf_hub_download(REPO, 
 modeling = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(modeling)
 
-model = modeling.load_student("small-1pct", repo_id=REPO)
-depth = modeling.predict(model, Image.open("room.jpg"))   # HxW numpy array, meters
+model = modeling.load_student("small-5pct", repo_id=REPO)
+depth = modeling.predict(model, Image.open("room.jpg"))   # one distance per pixel, in meters
+
+print(f"nearest {depth.min():.1f} m, farthest {depth.max():.1f} m")
+plt.imsave("depth.png", depth, cmap="inferno_r")          # bright = near, dark = far
 ```
 
-On NYU test image 432, with the teacher for comparison (`python scripts/example_figure.py --data
-data/nyu_data`). The image was picked among those where the three small students do well (AbsRel
-0.07–0.08, against 0.17–0.18 on average); the evenly spaced, unpicked images are in the qualitative
-figure above. The teacher gives relative depth only, so it is drawn after a per-image scale and shift
-to the real depth. The small students get the layout and the metric scale right but are much smoother
-than the teacher: they work at 256×192 with a small decoder, the price of being 8× smaller and 5×
-faster. The b3 and v2s students were added after the image was picked. They draw sharper edges, but
-the two trained on 5% labels put the closed white door 7–8 m away, where the teacher and the other
-students see about 3 m: a better validation score does not mean fewer mistakes on every image.
+| Model | Size | Labels used | Checked on |
+|---|---|---|---|
+| `small-1pct`, `small-5pct`, `small-25pct` | 3.15M parameters | 1%, 5%, 25% | test photos |
+| `b3-5pct` | 11.3M | 5% | validation photos only |
+| `v2s-5pct`, `v2s-100pct` | 20.7M | 5%, 100% | validation photos only |
 
-![Input image, the teacher and the six students](figures/example.png)
+The models only know indoor rooms up to 10 m, and distances can be off with a different camera. Scores
+and limits are in the [model card](https://huggingface.co/oguzkagangocmez/kd-depth-students).
 
-### Export
+## How it works
 
-`scripts/export_hf.py` takes the best-on-validation weights from `.done.pt` checkpoints and writes a
-folder for Hugging Face. The folder holds one `.safetensors` file per model, `config.json`, the
-model card [`hf/README.md`](hf/README.md) and [`hf/modeling.py`](hf/modeling.py), a loader that
-needs only torch and torchvision. The shared models are the small student at 1%, 5% and 25%
-labels and the b3 and v2s students, all trained with the Apache-2.0 Small teacher or without a
-teacher:
+The teacher is Depth Anything V2 Small (24.8M parameters). It knows which things are nearer or
+farther, but not the distance in meters. The main student is a MobileNetV3-Large network with 3.15M
+parameters. The photos come from NYU Depth V2, a public set of indoor scenes with measured depth.
+
+The same student is trained in four ways. These names are used all over the code and the results:
+
+| Name | In the code | The student learns from |
+|---|---|---|
+| **E1** | `gt` | labels only (the baseline) |
+| **E2** | `gt_t` | labels + teacher, on the labeled photos only |
+| **E3** | `semi` | labels + teacher, on all photos |
+| **E4** | `semi_edge` | E3 + an extra term for sharp object edges |
+
+Comparing E1 with E4 shows what the teacher adds.
+
+### Words you will meet
+
+| Word | Meaning |
+|---|---|
+| label, ground truth (GT) | the measured depth of a photo |
+| AbsRel | average error as a fraction of the real distance; lower is better |
+| RMSE | typical error in meters, large mistakes count more; lower is better |
+| δ1 | share of pixels within 25% of the real distance; higher is better |
+| validation set | 1,000 photos from rooms kept out of training, used to choose settings |
+| test set | 654 other photos, used only for the final scores |
+| seed | the starting random number; "3 seeds" means the run was repeated three times |
+| teacher decay | the teacher's influence fades to zero in the second half of training |
+| GT mask | the teacher is ignored on photos that have a label |
+| strong perturbation | the student sees unlabeled photos with changed colors and blur |
+| EMA | the final model is a running average of the weights during training |
+| aligned | a prediction rescaled to fit the real depth before scoring; it measures shape only |
+
+Validation and test scores are measured differently, so do not compare one with the other.
+
+## Run it yourself
+
+### 1. Install
+
+Needs **Python 3.12 or newer**.
 
 ```bash
-python scripts/export_hf.py --out hf_export \
-  --model small-1pct=checkpoints/fix_1_short/semi_edge_lab462_seed0.done.pt \
-  --model small-5pct=checkpoints/gtmask_decay/semi_edge_lab2312_seed0.done.pt \
-  --model small-25pct=checkpoints/gtmask_decay/semi_edge_lab11562_seed0.done.pt \
-  --model b3-5pct=checkpoints/b3_best_5/semi_edge_lab2312_seed0.done.pt \
-  --model v2s-5pct=checkpoints/v2s_best_5/semi_edge_lab2312_seed0.done.pt \
-  --model v2s-100pct=checkpoints/v2s_e1_100/gt_lab46248_seed0.done.pt
-hf upload <user>/<repo> hf_export .
+git clone https://github.com/oguz-kagan-gocmez-edu/knowledge-distillation-depth.git
+cd knowledge-distillation-depth
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev,vit]"
 ```
 
-The export adds to an existing `config.json` in the output folder, so models can also be added later:
-put the repository's current `config.json` into the folder first and export only the new ones.
+### 2. Check that it works (no dataset needed)
 
-Replace `<user>/<repo>` in the model card's code example before uploading.
+```bash
+make smoke PY=python
+```
 
-## Evaluation protocol
+This runs the training scripts on small made-up images, in 1–2 minutes on a laptop.
 
-- Validation: 10% of the training **rooms** are held out, used for checkpoint selection and tuning.
-- Test: the standard 654 NYU test images, used only for the final results.
-- Metrics: AbsRel, RMSE, δ<1.25; efficiency: parameters, FLOPs, latency.
+### 3. Get the dataset
 
-## Workflow, citations and license
+Download [NYU Depth V2 from Kaggle](https://www.kaggle.com/datasets/soumikrakshit/nyu-depth-v2)
+(4.4 GB, free account). It is the version prepared by the DenseDepth authors, with 50,688 training and
+654 test photos; their own download link no longer works.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how experiments are tracked with issues, branches
-and pull requests, and [CITATIONS.md](CITATIONS.md) for the models, data and methods used.
-The code is released under the [MIT License](LICENSE). NYU Depth V2 and Depth Anything V2 have their
-own licenses; neither the data nor model weights are included in this repository.
+Unzip it into `data/`, so that this file exists: `data/nyu_data/data/nyu2_train.csv`. Or keep it
+zipped and add `--data path/to/the.zip` to the commands below.
 
-Released weights follow the teacher they were trained with. Students of the Depth Anything V2 Small
-teacher (Apache-2.0), or of no teacher, are MIT and go to one Hugging Face repository with the card in
-`hf/`. Students of the Base or Large teacher (CC BY-NC 4.0) inherit that license: they go to a separate
-repository with the card and license text in `hf_nc/`, for non-commercial use only. None is released at
-present: the Base teacher gave the same results as the Small one (`docs/official_runs.md`).
-`scripts/export_hf.py` reads the teacher from each checkpoint and refuses to put the two in one folder.
+### 4. Train
+
+```bash
+python scripts/fewlabel_v2.py --quick     # a first try, ~3 min
+python scripts/fewlabel_v2.py             # E1 to E4, 5,000 photos, 5% labeled, ~40 min on an M4 Pro
+```
+
+The first run also computes the teacher's answers and keeps them in `cache/`. The scores are printed
+and saved in `results/fewlabel_v2/`.
+
+### 5. Reproduce the report
+
+Those runs use all 46,248 photos and a GPU. Open
+[`notebooks/colab_run.ipynb`](notebooks/colab_run.ipynb) in Google Colab and follow the steps at its
+top. Every run is listed in [docs/official_runs.md](docs/official_runs.md).
+
+To do it on your own machine, for example E1 and E4 with 1% labels and three seeds:
+
+```bash
+python scripts/fewlabel_v2.py --pool -1 --labeled 1% --recipes gt,semi_edge --seeds 0,1,2 \
+  --steps 24000 --eval-every 3000 --ckpt-dir checkpoints/my_run --out results/my_run
+python scripts/evaluate_test.py --ckpt-dir checkpoints/my_run --out results/test_my_run
+```
+
+If it stops, run the same command again: it continues from the last checkpoint.
+
+## Where to find things
+
+Read in this order, and stop when you know enough:
+
+1. This page
+2. [The report](docs/report/report.pdf): the whole study in 15 pages
+3. [results/README.md](results/README.md): every run and every number. It is long; use it to look
+   things up
+4. [docs/official_runs.md](docs/official_runs.md): why each run was made
+
+| Folder | What is in it |
+|---|---|
+| `scripts/` | the programs you run; start with `fewlabel_v2.py` (training) |
+| `src/kd_depth/` | code shared by the scripts: data, teacher, student, losses, scores |
+| `notebooks/` | the Colab notebook for long runs |
+| `results/` | one folder per run; what each name means is in `results/README.md` |
+| `figures/` | the figures of the report |
+| `docs/` | the proposal, the report and the list of runs |
+| `tests/` | automatic tests (`make test`, about 4 min) |
+| `papers/` | where the published scores we compare with come from |
+| `hf/`, `hf_nc/` | model cards and licenses for Hugging Face |
+
+<details>
+<summary>All scripts</summary>
+
+| Script | What it does |
+|---|---|
+| `fewlabel_v2.py` | trains the students (E1 to E4) |
+| `evaluate_test.py` | scores finished runs on the test photos |
+| `finetune_teacher.py` | trains the teacher on the labeled photos first |
+| `measure_speed.py` | size and speed of the teacher and the students |
+| `make_figures.py` | the report's figures, from `results/` |
+| `qualitative.py`, `example_figure.py` | the example pictures |
+| `prepare_places.py` | packs extra unlabeled photos from Places365 |
+| `export_hf.py` | prepares trained models for Hugging Face |
+| `run_beat.sh` | the longest runs, on your own GPU instead of Colab |
+| `feasibility.py` | the first test of the idea, with speed and cost estimates |
+| `fewlabel_v1.py` | an old version of `fewlabel_v2.py`, kept for reproducibility |
+
+Every script explains its options with `--help`, except `run_beat.sh`, which explains them at its top.
+
+</details>
+
+## Contributing, citations and license
+
+How experiments are tracked and models are released is in [CONTRIBUTING.md](CONTRIBUTING.md). The
+models, data and methods this work builds on are in [CITATIONS.md](CITATIONS.md).
+
+The code and the released models are under the [MIT License](LICENSE). NYU Depth V2 and Depth Anything
+V2 have their own licenses; check them before any commercial use.

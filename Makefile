@@ -7,12 +7,12 @@ help:
 	@echo "make install  - install the package and dev tools (editable)"
 	@echo "make lint     - check code style with ruff"
 	@echo "make format   - auto-fix style with ruff"
-	@echo "make test     - unit tests (resume, cache reuse, label budgets), ~2 min"
+	@echo "make test     - unit tests (resume, cache reuse, label budgets), ~4 min"
 	@echo "make smoke    - run every script on tiny synthetic data (no downloads, CPU, ~2 min)"
 	@echo "make figures  - report figures from results/*/report.json into figures/"
 
 install:
-	$(PY) -m pip install -e ".[dev]"
+	$(PY) -m pip install -e ".[dev,vit]"
 
 lint:
 	$(PY) -m ruff check .
