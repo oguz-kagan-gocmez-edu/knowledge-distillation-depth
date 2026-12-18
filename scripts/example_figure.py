@@ -1,4 +1,4 @@
-"""Figure for the README's usage example: one NYU test image and the depth predicted by the shared models.
+"""Figure for the README: one NYU test image and the depth predicted by the shared models.
 
 Runs the released models from Hugging Face through `hf/modeling.py`, exactly as the example in the
 README and the model card, on one test image (the Eigen crop, as in the qualitative figure). The

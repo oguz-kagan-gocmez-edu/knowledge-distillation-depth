@@ -1,7 +1,7 @@
 # Papers behind the published-model comparison
 
 These are the papers whose NYU Depth V2 numbers are compared with this project's students (report,
-Section 5.15 and Table 7). Every number below was read from the paper's own table, so it can be
+Section 5.16 and Table 7). Every number below was read from the paper's own table, so it can be
 checked against the source.
 
 The PDFs are **not** in the repository. Five of the six are under arXiv's default license, which only
