@@ -219,6 +219,9 @@ on the valid pixels of the labeled images in the batch, with $d_i = \log \hat{y}
 \begin{equation}
   \mathcal{L}_{\text{gt}} = \sqrt{\tfrac{1}{n}\textstyle\sum_i d_i^2 - 0.85\,\big(\tfrac{1}{n}\sum_i d_i\big)^2}.
 \end{equation}
+The factor 0.85 is taken from BTS~\cite{lee2019} and was not tuned here; Eigen et al.\ use 0.5. The
+loss equals the variance of $d$ plus $0.15$ times its squared mean, under the root, so it penalizes
+errors in the shape of the scene more than an error in its overall scale.
 No other term sees metric depth, so this term alone determines the scale.
 
 \paragraph{Teacher.} The teacher outputs inverse depth $t$ with unknown scale and shift. I turn

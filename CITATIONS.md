@@ -30,7 +30,8 @@ models, libraries, datasets and methods, which must be cited in the report.
 
 ## Methods re-implemented
 
-- Scale-invariant log loss: D. Eigen et al., NeurIPS 2014.
+- Scale-invariant log loss: D. Eigen et al., NeurIPS 2014; the factor 0.85 follows J. H. Lee et al.,
+  "From big to small: Multi-scale local planar guidance for monocular depth estimation" (BTS), arXiv:1907.10326, 2019.
 - Scale-and-shift-invariant loss and multi-scale gradient matching: R. Ranftl et al. (MiDaS), TPAMI 2022.
 - Depthwise-separable decoder in the style of FastDepth: D. Wofk et al., ICRA 2019.
 - Knowledge distillation: G. Hinton et al., arXiv:1503.02531, 2015.
