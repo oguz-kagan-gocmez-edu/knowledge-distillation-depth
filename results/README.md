@@ -135,7 +135,7 @@ step (lower = the labels are fit more closely).
 
 | Option | E1 gt | E4 semi_edge | E4 vs E1 | Final E1 → E4 | Training SILog E1 / E4 |
 |---|---|---|---|---|---|
-| none (`fix_1_short`, 3 seeds) | 0.199 | 0.176 | −11.2% | 0.200 → 0.181 | ~0.07 / – |
+| none (`fix_1_short`, 3 seeds) | 0.199 | 0.176 | −11.2% | 0.200 → 0.181 | 0.046 / 0.138 |
 | `--aug`: zoom-in crop ×1–1.25 and color jitter (`reg_1_aug`) | **0.195** | **0.173** | −11.0% | 0.195 → 0.183 | 0.064 / 0.125 |
 | `--weight-decay 0.01` instead of 1e-4 (`reg_1_wd`) | 0.198 | **0.173** | −12.9% | 0.199 → 0.175 | 0.046 / 0.139 |
 | `--dropout 0.2` before the decoder head (`reg_1_drop`) | 0.204 | 0.192 | −5.7% | 0.206 → 0.206 | 0.063 / 0.151 |
@@ -159,7 +159,7 @@ teacher decay starts.
 
 Against passes over the labeled images (63k-step runs of `main_1_5`, 3 seeds): E1 sees 8 labeled
 images per step and E4 4, so at 1% E1 goes through its 462 images ~1,100 times. Its validation
-error stops improving after ~100 passes while the teacher keeps E4 lower throughout.
+error hardly improves after ~150 passes, while E4 reaches a clearly lower error.
 
 ![Validation AbsRel against epochs](../figures/epochs.png)
 
@@ -352,6 +352,13 @@ scaling):
 | 1% (462) | 0.106 | 0.414 | 0.903 | 0.983 | 0.995 | 0.045 | 2,500 | 9 |
 | 5% (2,312) | 0.098 | 0.400 | 0.924 | 0.984 | 0.995 | 0.041 | 6,000 | 9 |
 
+**At the students' input size** (`ft-small-lab462-196x252-s0`, `-s1`, `-s2`: 1% labels, input 196×252,
+same settings, seeds 0–2, trained on an M4 Pro in 17 minutes each): AbsRel 0.118 ± 0.001, RMSE
+0.459 ± 0.003, δ1 0.882 ± 0.001. That is worse than at 392×518 (0.106) but better than every student
+trained with 1% labels (best 0.145), at 10.1 ms against 8.5 ms for the small student. It has 8× more
+parameters and needs 20× more FLOPs. These runs only measure the teacher; no student was trained from
+them.
+
 **Students from it** (small student, best (final) AbsRel):
 
 | Labeled | Frozen teacher (E4) | `ftm`: metric loss | `fts`: shape-only loss | E1 (no teacher) | Best recipe, frozen teacher |
@@ -530,6 +537,9 @@ seeds 0, 1 and 2.
 - E1 keeps improving until the last step. Each labeled image is seen only ~17 (25%) and
   ~4 (100%) times, so there is no memorization.
 - E4 stays at 0.164–0.170 from 5% to 100% labels, and its training SILog stays at ~0.18.
+- Twice the steps barely help at 100% (`small_long_100`, E1, 48k steps with EMA and mirror-image
+  validation): 0.152 / 0.585 / 0.787 at step 21k, final 0.154. The training SILog keeps falling
+  (0.097 at 24k, 0.077 at 48k), so the student's size limits it, not the schedule.
 
 ### `main_1_5`: long training (63k steps, 3 seeds, mean)
 
@@ -769,6 +779,7 @@ its step for each seed); **final** = the last step. δ1–δ3: share of pixels w
 | `v2s_best_5_tbase` | 5% (2,312) | E4 semi_edge + decay + GT mask + strong aug, Base teacher | v2s | 24k | 1 | 0.142 | 0.558 | 0.812 | 0.959 | 0.989 | 0.061 | 24k | 0.142 | 0.558 | 0.812 |
 | `v2s_e4_1_5_tbase` | 1% (462) | E4 semi_edge, Base teacher | v2s | 24k | 1 | 0.162 | 0.658 | 0.762 | 0.932 | 0.974 | 0.072 | 12k | 0.207 | 0.816 | 0.705 |
 | `v2s_e4_1_5_tbase` | 5% (2,312) | E4 semi_edge, Base teacher | v2s | 24k | 1 | 0.151 | 0.635 | 0.788 | 0.943 | 0.978 | 0.067 | 21k | 0.160 | 0.622 | 0.793 |
+| `small_long_100` | 100% (46,248) | E1 gt + EMA, mirror-image validation | small | 48k | 1 | 0.152 | 0.585 | 0.787 | 0.952 | 0.987 | 0.065 | 21k | 0.154 | 0.590 | 0.775 |
 
 ---
 

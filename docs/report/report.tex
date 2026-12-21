@@ -346,11 +346,12 @@ target begins to compete with the real depth.
 
 \subsection{Why the teacher helps: memorization at 1\%}
 
-Figure~\ref{fig:curves} plots the validation curves. At 1\%, E1 passes over its 462 images more
-than a thousand times in a long run (Figure~\ref{fig:epochs}). Its training loss keeps dropping
-(SILog $\approx 0.07$) while its validation error stops improving after about 100 passes: it
-memorizes the labeled images. With the teacher, the training SILog remains near 0.16 and the
-validation error is lower throughout. The teacher works as a strong regularizer that prevents the
+Figure~\ref{fig:curves} plots the validation curves. At 1\%, E1 passes over its 462 images
+about 415 times in 24k steps, and more than a thousand times in a 63k-step run
+(Figure~\ref{fig:epochs}). Its training loss keeps dropping (SILog 0.064 after 12k steps, 0.046 after
+24k) while its validation error hardly improves after about 150 passes: it memorizes the labeled
+images. With the teacher, the training SILog is still 0.138 after 24k steps and the validation error
+is lower throughout. The teacher works as a strong regularizer that prevents the
 student from fitting its few labels exactly, while also showing it many more scenes.
 
 \begin{figure}[t]

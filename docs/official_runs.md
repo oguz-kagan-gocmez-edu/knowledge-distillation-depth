@@ -67,10 +67,10 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `vit_reg` | TinyViT E4 at 1% with `--ema 0.999` (`tinyvit_ema_1`), and the best 5% recipe with TinyViT (`tinyvit_best_5`); validation only | 24k | 2 | 1 | done: 0.162 (final 0.164, without EMA 0.178) and 0.142 |
 | `vit_seeds` | `tinyvit_best_5` and TinyViT E1 at 5% with seeds 1 and 2 (`tinyvit_best_5_seeds`, `tinyvit_e1_5_seeds`); validation only | 24k | 4 | 2 | done: best recipe 0.140 ± 0.002, E1 0.147 ± 0.002 over seeds 0–2 |
 | `vit_1_final` | TinyViT at 1%: E4 + EMA and E1 with seeds 1 and 2 (`tinyvit_ema_1_seeds`, `tinyvit_e1_1_seeds`), and E4 + EMA with the fine-tuned metric teacher (`tinyvit_ftm_ema_1`); validation only | 6k + 24k | 5 | ~3 (incl. one fine-tuning and one pass over the pool) | done: E4 + EMA 0.163 ± 0.002 (final 0.165), E1 0.174 ± 0.001 over seeds 0–2; with the fine-tuned metric teacher 0.145 (final 0.145) |
-| `vit11` | TinyViT-11M (`--student tinyvit11`, 10.9M, the size of b3): E1 at 1% and 5% (`tinyvit11_e1_1_5`), E4 + EMA at 1% (`tinyvit11_ema_1`) and the best 5% recipe (`tinyvit11_best_5`); validation only | 24k | 4 | ~4–5 | to run |
-| `mvit` | MobileViTv2-1.0 (`--student mvitv2`, 4.6M, the size of TinyViT-5M): the same four runs (`mvitv2_e1_1_5`, `mvitv2_ema_1`, `mvitv2_best_5`); validation only | 24k | 4 | ~3–4 | to run |
-| `beat_small` | the small student with all labels, 48k steps, EMA and mirror-image validation (`--flip-eval`): labels only (`small_long_100`) and E4 from the teacher fine-tuned on all labels, in meters (`small_ftm_100`); validation only | 24k + 48k | 1 + 2 | ~3 (incl. fine-tuning the teacher on all labels and one pass over the pool) | `small_long_100` done; `small_ftm_100` to run |
-| `beat_v2s` | the same two runs with the v2s student (`v2s_long_100`, `v2s_ftm_100`); validation only | 48k | 2 | ~4 | to run |
+| `vit11` | TinyViT-11M (`--student tinyvit11`, 10.9M, the size of b3): E1 at 1% and 5% (`tinyvit11_e1_1_5`), E4 + EMA at 1% (`tinyvit11_ema_1`) and the best 5% recipe (`tinyvit11_best_5`); validation only | 24k | 4 | ~4–5 | cancelled: no GPU time left |
+| `mvit` | MobileViTv2-1.0 (`--student mvitv2`, 4.6M, the size of TinyViT-5M): the same four runs (`mvitv2_e1_1_5`, `mvitv2_ema_1`, `mvitv2_best_5`); validation only | 24k | 4 | ~3–4 | cancelled: no GPU time left |
+| `beat_small` | the small student with all labels, 48k steps, EMA and mirror-image validation (`--flip-eval`): labels only (`small_long_100`) and E4 from the teacher fine-tuned on all labels, in meters (`small_ftm_100`); validation only | 24k + 48k | 1 + 2 | ~3 (incl. fine-tuning the teacher on all labels and one pass over the pool) | `small_long_100` done; `small_ftm_100` cancelled: no GPU time left |
+| `beat_v2s` | the same two runs with the v2s student (`v2s_long_100`, `v2s_ftm_100`); validation only | 48k | 2 | ~4 | cancelled: no GPU time left |
 | `finetuned` | the teacher fine-tuned to metric depth on the same 1% and 5% labels (`scripts/finetune_teacher.py`), then E4 from it with the teacher in meters (`ftm_*`) or shape only (`fts_*`); validation only | 6k + 24k | 2 + 4 | 3–4 (+ two passes over the pool) | done: `ftm` 0.162 and 0.155, `fts` 0.166 and 0.155 (E4: 0.176, 0.170) |
 | `tbase_v2s` | the v2s student with the Base teacher: the best 5% recipe (`v2s_best_5_tbase`) and E4 at 1% and 5% (`v2s_e4_1_5_tbase`); validation only | 24k | 3 | 2.5–3 | done: best recipe 0.142, E4 0.162 and 0.151 (Small teacher: 0.142, 0.161, 0.151); not released |
 | `reg_1_aug` | E1 vs E4 at 1% with `--aug` (random zoom-in crop with depth divided by the zoom, color jitter) | 24k | 2 | 1 | done |
@@ -113,7 +113,7 @@ only) and AbsRel/RMSE by distance (< 3 m, 3–6 m, > 6 m).
 After each group: copy `results/<RUN_NAME>/` from Drive into the repo, open a PR,
 and add the summary to the group's experiment issue. Keep `checkpoints/` on Drive.
 
-**Why `reg_1`:** at 1% labels E1 memorizes its 462 images (training SILog ~0.07 while validation
+**Why `reg_1`:** at 1% labels E1 memorizes its 462 images (training SILog ~0.05 while validation
 stops improving). These groups compare the usual regularizers with the teacher, one at a time, so
 the report can show how much each one helps and whether they add to the teacher's gain. Compare
 with `fix_1_short` seed 0. `--aug` follows Eigen et al. (2014) for the zoom and Depth Anything for
@@ -405,6 +405,13 @@ until the last step and the final model is the best one, as the teacher in meter
 scale (x0.99 throughout). With 462 labels this matches TinyViT E1 with five times as many labels
 (0.147 ± 0.002 at 5%) and v2s E1 at 5% (0.145). The fine-tuned teacher itself is still better
 (0.106 as is).
+
+**Cancelled runs:** `vit11`, `mvit`, `small_ftm_100` and `beat_v2s` were not run: no GPU was available
+before the deadline. Only `small_long_100` of these groups finished. The second test evaluation
+planned below for `beat_small` and `beat_v2s` is cancelled with them, so the test set stays as used in
+`test_final`, `test_seeds` and `test_teacher`. The presets and `scripts/run_beat.sh` are kept, and the
+report lists the two new students and the all-label teacher as future work. The reasons and plans
+below are kept as written before the cancellation.
 
 **Why `vit11` and `mvit`:** TinyViT-5M is the strongest student of its size, but the only
 transformer, and it is compared with CNNs two to four times larger. `vit11` puts a transformer next
