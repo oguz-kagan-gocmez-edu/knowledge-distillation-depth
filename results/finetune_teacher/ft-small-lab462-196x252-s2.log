@@ -1,0 +1,35 @@
+  50688 images in 249 rooms -> 25 rooms held out for validation; pool 46248, val 1000
+Device: mps | ft-small-lab462-196x252-s2: 462 labeled of 46248, validation 1000, input 196x252, 6000 steps
+W1219 20:59:52.464000 64615 site-packages/torch/distributed/elastic/multiprocessing/redirects.py:35] NOTE: Redirects are currently not supported in MacOs.
+Loading weights:   0%|          | 0/287 [00:00<?, ?it/s]Loading weights: 100%|██████████| 287/287 [00:00<00:00, 10399.61it/s]
+
+[1/3] Labeled and validation images
+
+[2/3] Fine-tuning
+    ~16 min of training
+    step   250  train SILog 0.405  | val AbsRel 0.310  RMSE 1.298  d1 0.223
+    step   500  train SILog 0.184  | val AbsRel 0.147  RMSE 0.561  d1 0.811
+    step   750  train SILog 0.143  | val AbsRel 0.140  RMSE 0.518  d1 0.843
+    step  1000  train SILog 0.127  | val AbsRel 0.142  RMSE 0.535  d1 0.836
+    step  1250  train SILog 0.114  | val AbsRel 0.126  RMSE 0.482  d1 0.865
+    step  1500  train SILog 0.104  | val AbsRel 0.127  RMSE 0.495  d1 0.862
+    step  1750  train SILog 0.095  | val AbsRel 0.127  RMSE 0.495  d1 0.865
+    step  2000  train SILog 0.091  | val AbsRel 0.123  RMSE 0.481  d1 0.866
+    step  2250  train SILog 0.086  | val AbsRel 0.128  RMSE 0.484  d1 0.862
+    step  2500  train SILog 0.081  | val AbsRel 0.122  RMSE 0.474  d1 0.877
+    step  2750  train SILog 0.076  | val AbsRel 0.122  RMSE 0.464  d1 0.871
+    step  3000  train SILog 0.071  | val AbsRel 0.124  RMSE 0.464  d1 0.870
+    step  3250  train SILog 0.068  | val AbsRel 0.122  RMSE 0.458  d1 0.874
+    step  3500  train SILog 0.065  | val AbsRel 0.121  RMSE 0.471  d1 0.875
+    step  3750  train SILog 0.062  | val AbsRel 0.119  RMSE 0.465  d1 0.879
+    step  4000  train SILog 0.059  | val AbsRel 0.120  RMSE 0.463  d1 0.878
+    step  4250  train SILog 0.056  | val AbsRel 0.119  RMSE 0.462  d1 0.881
+    step  4500  train SILog 0.054  | val AbsRel 0.120  RMSE 0.460  d1 0.881
+    step  4750  train SILog 0.053  | val AbsRel 0.119  RMSE 0.461  d1 0.880
+    step  5000  train SILog 0.052  | val AbsRel 0.120  RMSE 0.462  d1 0.879
+    step  5250  train SILog 0.050  | val AbsRel 0.120  RMSE 0.461  d1 0.880
+    step  5500  train SILog 0.049  | val AbsRel 0.120  RMSE 0.461  d1 0.880
+    step  5750  train SILog 0.049  | val AbsRel 0.120  RMSE 0.461  d1 0.880
+    step  6000  train SILog 0.049  | val AbsRel 0.120  RMSE 0.461  d1 0.880
+  best: step 4250, val AbsRel 0.119, RMSE 0.462, d1 0.881
+Saved: results/finetune_teacher/ft-small-lab462-196x252-s2/report.json

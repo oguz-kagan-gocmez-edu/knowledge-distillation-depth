@@ -352,6 +352,13 @@ scaling):
 | 1% (462) | 0.106 | 0.414 | 0.903 | 0.983 | 0.995 | 0.045 | 2,500 | 9 |
 | 5% (2,312) | 0.098 | 0.400 | 0.924 | 0.984 | 0.995 | 0.041 | 6,000 | 9 |
 
+**At the students' input size** (`ft-small-lab462-196x252-s0`, `-s1`, `-s2`: 1% labels, input 196×252,
+same settings, seeds 0–2, trained on an M4 Pro in 17 minutes each): AbsRel 0.118 ± 0.001, RMSE
+0.459 ± 0.003, δ1 0.882 ± 0.001. That is worse than at 392×518 (0.106) but better than every student
+trained with 1% labels (best 0.145), at 10.1 ms against 8.5 ms for the small student. It has 8× more
+parameters and needs 20× more FLOPs. These runs only measure the teacher; no student was trained from
+them.
+
 **Students from it** (small student, best (final) AbsRel):
 
 | Labeled | Frozen teacher (E4) | `ftm`: metric loss | `fts`: shape-only loss | E1 (no teacher) | Best recipe, frozen teacher |
