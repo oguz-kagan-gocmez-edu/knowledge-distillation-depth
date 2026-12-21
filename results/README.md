@@ -135,7 +135,7 @@ step (lower = the labels are fit more closely).
 
 | Option | E1 gt | E4 semi_edge | E4 vs E1 | Final E1 → E4 | Training SILog E1 / E4 |
 |---|---|---|---|---|---|
-| none (`fix_1_short`, 3 seeds) | 0.199 | 0.176 | −11.2% | 0.200 → 0.181 | ~0.07 / – |
+| none (`fix_1_short`, 3 seeds) | 0.199 | 0.176 | −11.2% | 0.200 → 0.181 | 0.046 / 0.138 |
 | `--aug`: zoom-in crop ×1–1.25 and color jitter (`reg_1_aug`) | **0.195** | **0.173** | −11.0% | 0.195 → 0.183 | 0.064 / 0.125 |
 | `--weight-decay 0.01` instead of 1e-4 (`reg_1_wd`) | 0.198 | **0.173** | −12.9% | 0.199 → 0.175 | 0.046 / 0.139 |
 | `--dropout 0.2` before the decoder head (`reg_1_drop`) | 0.204 | 0.192 | −5.7% | 0.206 → 0.206 | 0.063 / 0.151 |
@@ -159,7 +159,7 @@ teacher decay starts.
 
 Against passes over the labeled images (63k-step runs of `main_1_5`, 3 seeds): E1 sees 8 labeled
 images per step and E4 4, so at 1% E1 goes through its 462 images ~1,100 times. Its validation
-error stops improving after ~100 passes while the teacher keeps E4 lower throughout.
+error hardly improves after ~150 passes, while E4 reaches a clearly lower error.
 
 ![Validation AbsRel against epochs](../figures/epochs.png)
 
