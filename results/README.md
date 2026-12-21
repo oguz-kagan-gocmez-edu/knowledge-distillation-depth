@@ -530,6 +530,9 @@ seeds 0, 1 and 2.
 - E1 keeps improving until the last step. Each labeled image is seen only ~17 (25%) and
   ~4 (100%) times, so there is no memorization.
 - E4 stays at 0.164–0.170 from 5% to 100% labels, and its training SILog stays at ~0.18.
+- Twice the steps barely help at 100% (`small_long_100`, E1, 48k steps with EMA and mirror-image
+  validation): 0.152 / 0.585 / 0.787 at step 21k, final 0.154. The training SILog keeps falling
+  (0.097 at 24k, 0.077 at 48k), so the student's size limits it, not the schedule.
 
 ### `main_1_5`: long training (63k steps, 3 seeds, mean)
 
@@ -769,6 +772,7 @@ its step for each seed); **final** = the last step. δ1–δ3: share of pixels w
 | `v2s_best_5_tbase` | 5% (2,312) | E4 semi_edge + decay + GT mask + strong aug, Base teacher | v2s | 24k | 1 | 0.142 | 0.558 | 0.812 | 0.959 | 0.989 | 0.061 | 24k | 0.142 | 0.558 | 0.812 |
 | `v2s_e4_1_5_tbase` | 1% (462) | E4 semi_edge, Base teacher | v2s | 24k | 1 | 0.162 | 0.658 | 0.762 | 0.932 | 0.974 | 0.072 | 12k | 0.207 | 0.816 | 0.705 |
 | `v2s_e4_1_5_tbase` | 5% (2,312) | E4 semi_edge, Base teacher | v2s | 24k | 1 | 0.151 | 0.635 | 0.788 | 0.943 | 0.978 | 0.067 | 21k | 0.160 | 0.622 | 0.793 |
+| `small_long_100` | 100% (46,248) | E1 gt + EMA, mirror-image validation | small | 48k | 1 | 0.152 | 0.585 | 0.787 | 0.952 | 0.987 | 0.065 | 21k | 0.154 | 0.590 | 0.775 |
 
 ---
 
