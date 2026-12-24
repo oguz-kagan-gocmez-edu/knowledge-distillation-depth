@@ -69,8 +69,9 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `vit_1_final` | TinyViT at 1%: E4 + EMA and E1 with seeds 1 and 2 (`tinyvit_ema_1_seeds`, `tinyvit_e1_1_seeds`), and E4 + EMA with the fine-tuned metric teacher (`tinyvit_ftm_ema_1`); validation only | 6k + 24k | 5 | ~3 (incl. one fine-tuning and one pass over the pool) | done: E4 + EMA 0.163 ± 0.002 (final 0.165), E1 0.174 ± 0.001 over seeds 0–2; with the fine-tuned metric teacher 0.145 (final 0.145) |
 | `vit11` | TinyViT-11M (`--student tinyvit11`, 10.9M, the size of b3): E1 at 1% and 5% (`tinyvit11_e1_1_5`), E4 + EMA at 1% (`tinyvit11_ema_1`) and the best 5% recipe (`tinyvit11_best_5`); validation only | 24k | 4 | ~4–5 | cancelled: no GPU time left |
 | `mvit` | MobileViTv2-1.0 (`--student mvitv2`, 4.6M, the size of TinyViT-5M): the same four runs (`mvitv2_e1_1_5`, `mvitv2_ema_1`, `mvitv2_best_5`); validation only | 24k | 4 | ~3–4 | cancelled: no GPU time left |
-| `beat_small` | the small student with all labels, 48k steps, EMA and mirror-image validation (`--flip-eval`): labels only (`small_long_100`) and E4 from the teacher fine-tuned on all labels, in meters (`small_ftm_100`); validation only | 24k + 48k | 1 + 2 | ~3 (incl. fine-tuning the teacher on all labels and one pass over the pool) | `small_long_100` done; `small_ftm_100` cancelled: no GPU time left |
-| `beat_v2s` | the same two runs with the v2s student (`v2s_long_100`, `v2s_ftm_100`); validation only | 48k | 2 | ~4 | cancelled: no GPU time left |
+| `beat_small` | the small student with all labels, 48k steps, EMA and mirror-image validation (`--flip-eval`): labels only (`small_long_100`) and E4 from the teacher fine-tuned on all labels, in meters (`small_ftm_100`); validation only | 24k + 48k | 1 + 2 | ~3 (incl. fine-tuning the teacher on all labels and one pass over the pool) | done: teacher itself 0.090; `small_long_100` 0.152 (repeat 0.153), `small_ftm_100` 0.148 |
+| `beat_small_seeds` | both runs of `beat_small` with seeds 1 and 2 (`small_long_100_seeds`, `small_ftm_100_seeds`), to check the small gain of the teacher at seed 0; validation only | 48k | 4 | ~9–12 | done: over seeds 0–2 E1 0.149 ± 0.002, E4 with the metric teacher 0.149 ± 0.001, no gain |
+| `beat_v2s` | the same two runs with the v2s student (`v2s_long_100`, `v2s_ftm_100`); validation only | 48k | 2 | ~4 | done: `v2s_long_100` 0.135, `v2s_ftm_100` 0.132 (one seed) |
 | `finetuned` | the teacher fine-tuned to metric depth on the same 1% and 5% labels (`scripts/finetune_teacher.py`), then E4 from it with the teacher in meters (`ftm_*`) or shape only (`fts_*`); validation only | 6k + 24k | 2 + 4 | 3–4 (+ two passes over the pool) | done: `ftm` 0.162 and 0.155, `fts` 0.166 and 0.155 (E4: 0.176, 0.170) |
 | `tbase_v2s` | the v2s student with the Base teacher: the best 5% recipe (`v2s_best_5_tbase`) and E4 at 1% and 5% (`v2s_e4_1_5_tbase`); validation only | 24k | 3 | 2.5–3 | done: best recipe 0.142, E4 0.162 and 0.151 (Small teacher: 0.142, 0.161, 0.151); not released |
 | `reg_1_aug` | E1 vs E4 at 1% with `--aug` (random zoom-in crop with depth divided by the zoom, color jitter) | 24k | 2 | 1 | done |
@@ -406,11 +407,11 @@ scale (x0.99 throughout). With 462 labels this matches TinyViT E1 with five time
 (0.147 ± 0.002 at 5%) and v2s E1 at 5% (0.145). The fine-tuned teacher itself is still better
 (0.106 as is).
 
-**Cancelled runs:** `vit11`, `mvit`, `small_ftm_100` and `beat_v2s` were not run: no GPU was available
-before the deadline. Only `small_long_100` of these groups finished. The second test evaluation
-planned below for `beat_small` and `beat_v2s` is cancelled with them, so the test set stays as used in
+**Cancelled runs:** `vit11` and `mvit` were not run for lack of GPU time. `small_ftm_100` and `beat_v2s`
+were cancelled for the same reason at first, but ran later (outcome below). The second test evaluation
+planned below for `beat_small` and `beat_v2s` has not been run, so the test set stays as used in
 `test_final`, `test_seeds` and `test_teacher`. The presets and `scripts/run_beat.sh` are kept, and the
-report lists the two new students and the all-label teacher as future work. The reasons and plans
+report lists the two new students as future work. The reasons and plans
 below are kept as written before the cancellation.
 
 **Why `vit11` and `mvit`:** TinyViT-5M is the strongest student of its size, but the only
@@ -443,6 +444,25 @@ against 0.153 / 0.595 / 0.781 for the same student in `budgets_25_100` (24k step
 mirror image). Twice the steps barely help: validation stops improving by about 12k–21k steps while
 the training loss keeps falling (SILog 0.097 at 24k, 0.077 at 48k). With labels alone, the small
 student is limited by its size, not by training length.
+
+**`beat_small`, `beat_small_seeds` and `beat_v2s` outcome** (validation, best checkpoint). The teacher
+fine-tuned on all labels reaches AbsRel 0.090, RMSE 0.377, δ1 0.935 (0.098 with 5% of the labels).
+
+| Student | Seeds | E1, labels only | E4, metric teacher |
+|---|---|---|---|
+| small | 0 | 0.152 (repeat 0.153) | 0.148 |
+| small | 1 | 0.150 | 0.149 |
+| small | 2 | 0.147 | 0.148 |
+| small | 0–2 | 0.149 ± 0.002 | 0.149 ± 0.001 |
+| v2s | 0 | 0.135 | 0.132 |
+
+- With all labels even this much better teacher does not help the small student: the 2–3% gain at
+  seed 0 is gone with seeds 1 and 2. It does no harm either, unlike the frozen teacher (0.164 against
+  0.153 at 24k steps), but the recipe changed too (48k steps, EMA), so the teacher alone may not explain that.
+- v2s improves by 2% (RMSE 0.534 → 0.525, δ1 0.824 → 0.836). This is one seed and within noise.
+- Twice the steps do not help v2s either: 0.135 against 0.136 in `v2s_e1_100`.
+- `small_long_100` ran twice with seed 0, because the second session used a new Drive folder. The mean
+  over seeds uses the first run; with the repeat it is 0.150 ± 0.002.
 
 The first attempt at `small_ftm_100` stopped because fine-tuning the teacher on all labels ran out of
 memory: `finetune_teacher.py` held the 46,248 labeled images at 392×518 in memory (~56 GB with their

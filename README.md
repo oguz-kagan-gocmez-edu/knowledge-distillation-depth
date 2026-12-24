@@ -189,7 +189,7 @@ If it stops, run the same command again: it continues from the last checkpoint.
 Read in this order, and stop when you know enough:
 
 1. This page
-2. [The report](docs/report/report.pdf): the whole study in 15 pages
+2. [The report](docs/report/report.pdf): the whole study in 16 pages
 3. [results/README.md](results/README.md): every run and every number. It is long; use it to look
    things up
 4. [docs/official_runs.md](docs/official_runs.md): why each run was made

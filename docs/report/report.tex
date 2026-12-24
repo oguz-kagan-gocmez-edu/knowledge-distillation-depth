@@ -90,7 +90,8 @@ model on the standard test set only once, at the end. The main findings are:
   \item Larger students gain less from the teacher (on validation, $-8\%$ rather than $-11\%$ at
         1\% for a 21M student), yet a 21M student with 5\% labels and the teacher outperforms the
         3.15M student trained on all labels. A 5.2M vision transformer student does equally well.
-  \item A teacher fine-tuned on the same labels adds another 8--9\%; a feature loss adds little.
+  \item A teacher fine-tuned on the same labels adds another 8--9\% at 1\% and 5\% labels, but nothing
+        measurable for the small student with all labels; a feature loss adds little.
   \item The 3.15M student uses 144$\times$ fewer FLOPs than the teacher and runs in 8.5\,ms.
 \end{itemize}
 The code, run logs and results are all public.\footnote{\url{https://github.com/oguz-kagan-gocmez-edu/knowledge-distillation-depth}}
@@ -483,7 +484,8 @@ The teacher's gain is unchanged with them, so they complement it rather than rep
 
 \paragraph{Training length with all labels.} 24k steps are only about 4 epochs with all labels. Twice
 as many, with an EMA of the weights and mirror-image averaging, change the small student's E1 from
-0.153 to 0.152 ($\delta_1$ 0.781 $\to$ 0.787; best at 21k steps): its size, not the schedule, limits it.
+0.153 to 0.152 at seed 0 ($\delta_1$ 0.781 $\to$ 0.787; best at 21k steps), and v2s from 0.136 to 0.135:
+the schedule is not what limits them.
 
 I kept the defaults, which lie within noise of the best value for the teacher weight, the
 edge weight and the learning rate. These three sweeps were run after the test evaluation and had
@@ -602,6 +604,35 @@ using no extra labels; the shape-only loss gives 0.166 and 0.155, so most of the
 better teacher. The fine-tuned teacher on its own (0.106) beats every student, even v2s with all labels
 (0.136): what the students offer is size and speed, not accuracy. The gains add up: with TinyViT and
 EMA the metric teacher gives 0.145 at 1\% ($-16\%$ vs.\ E1), as good as TinyViT E1 with 5\% labels.
+
+\subsection{A better teacher with all labels}
+\label{sec:alllabels}
+
+With all labels the frozen teacher hurts (0.164 vs.\ 0.153 on validation). To see whether a better
+teacher changes this, I fine-tuned it on all 46,248 labels for 24k steps (unaligned AbsRel 0.090) and
+trained students from it with the metric loss, for 48k steps with EMA and mirror-image validation.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Student & Seeds & E1, labels only & E4, fine-tuned teacher \\
+\midrule
+small (3.15M) & 0--2 & 0.149 $\pm$ 0.002 & 0.149 $\pm$ 0.001 \\
+v2s (20.70M) & 0 & 0.135 & 0.132 \\
+\bottomrule
+\end{tabular}
+\caption{All labels, 48k steps: validation AbsRel ($\downarrow$, best checkpoint) without a teacher and
+with the teacher fine-tuned on all labels. Run after the test evaluation.}
+\label{tab:alllabels}
+\end{table}
+
+The small student gains nothing (Table~\ref{tab:alllabels}). Seed 0 alone suggested a gain of 2--3\%
+(0.152 to 0.148), but seeds 1 and 2 did not repeat it. For v2s the teacher is 2\% better, with one seed
+and within noise. The teacher no longer hurts, although the longer schedule and EMA may contribute to
+that. So the benefit of distillation disappears as labels are added even when the teacher is far more
+accurate than the student. These runs do not show why: the student may be too small to use it, or a
+teacher trained on the same labels may have nothing to add to them.
 
 \subsection{Summary: which distillation techniques help}
 \label{sec:kdsummary}
@@ -750,7 +781,8 @@ before fine-tuning on NYU. DenseDepth trains a 42.6M model for about 160 epochs 
 averages each prediction with its mirror image; with all labels my runs see about 4 epochs at
 256$\times$192. Within NYU, longer training does not help the small student (Section~\ref{sec:hyper}),
 while a metric teacher trained on the labels, the core of Hu et al.'s method, is the largest gain I
-found at 1\% and 5\% (Section~\ref{sec:finetuned}). None of these works varies the number of labels.
+found at 1\% and 5\% (Section~\ref{sec:finetuned}), though not with all labels
+(Section~\ref{sec:alllabels}). None of these works varies the number of labels.
 
 %--------------------------------------------------------------------
 \section{Discussion and Limitations}
@@ -786,8 +818,8 @@ labeled images prevents this.
 images only when labels are very scarce. (2) Better scale: a teacher fine-tuned on the same labels
 already helps on validation (Section~\ref{sec:finetuned}) and should be tested on the test set. (3) A
 teacher loss on depth instead of inverse depth, for far pixels. (4) Larger and transformer students,
-evaluated on the test set with several seeds; TinyViT-11M and MobileViTv2 students and a teacher
-fine-tuned on all labels are implemented but were not run for lack of GPU time. (5) A comparison
+evaluated on the test set with several seeds; TinyViT-11M and MobileViTv2 students are implemented but
+were not run for lack of GPU time, and the small gain of v2s with all labels needs more seeds. (5) A comparison
 with semi-supervised depth methods such as MaskingDepth~\cite{baek2022masking} at the same label
 budgets, and other datasets.
 
