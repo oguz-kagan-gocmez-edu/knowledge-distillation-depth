@@ -351,6 +351,7 @@ scaling):
 |---|---|---|---|---|---|---|---|---|
 | 1% (462) | 0.106 | 0.414 | 0.903 | 0.983 | 0.995 | 0.045 | 2,500 | 9 |
 | 5% (2,312) | 0.098 | 0.400 | 0.924 | 0.984 | 0.995 | 0.041 | 6,000 | 9 |
+| 100% (46,248), 24k steps | 0.090 | 0.377 | 0.935 | 0.987 | 0.996 | 0.038 | 20,000 | 40 (L4) |
 
 **At the students' input size** (`ft-small-lab462-196x252-s0`, `-s1`, `-s2`: 1% labels, input 196×252,
 same settings, seeds 0–2, trained on an M4 Pro in 17 minutes each): AbsRel 0.118 ± 0.001, RMSE
@@ -378,6 +379,21 @@ them.
   teacher, 3.15M and 8.5 ms for the small student), not accuracy, and the gap between teacher and
   student (0.106 vs 0.162) is the next thing to close.
 - Student scale stays at ×0.95–0.99 with both losses.
+
+**With all labels** (`small_long_100`, `small_ftm_100`, their `_seeds` runs, `v2s_long_100`,
+`v2s_ftm_100`: 48k steps, EMA, mirror-image validation; best (final) AbsRel):
+
+| Student | Seeds | E1, labels only | E4, teacher fine-tuned on all labels, metric loss |
+|---|---|---|---|
+| small | 0–2 | 0.149 ± 0.002 (0.151) | 0.149 ± 0.001 (0.149) |
+| v2s | 0 | 0.135 (0.135) | 0.132 (0.132) |
+
+- **The gain is gone with all labels.** The teacher is better than ever (0.090), yet the small student
+  gains nothing. Seed 0 alone showed 2–3% (0.152 → 0.148); seeds 1 and 2 did not (0.150 → 0.149,
+  0.147 → 0.148).
+- v2s gains 2% with one seed, which is within noise.
+- Why is not tested: the student may be too small, or a teacher trained on the same labels may add
+  nothing to them.
 
 ### Fighting overfitting: EMA, strong augmentation, extra images, teacher decay at 1% (validation only)
 
@@ -539,7 +555,7 @@ seeds 0, 1 and 2.
 - E4 stays at 0.164–0.170 from 5% to 100% labels, and its training SILog stays at ~0.18.
 - Twice the steps barely help at 100% (`small_long_100`, E1, 48k steps with EMA and mirror-image
   validation): 0.152 / 0.585 / 0.787 at step 21k, final 0.154. The training SILog keeps falling
-  (0.097 at 24k, 0.077 at 48k), so the student's size limits it, not the schedule.
+  (0.097 at 24k, 0.077 at 48k), so the schedule is not what limits it.
 
 ### `main_1_5`: long training (63k steps, 3 seeds, mean)
 
@@ -780,6 +796,12 @@ its step for each seed); **final** = the last step. δ1–δ3: share of pixels w
 | `v2s_e4_1_5_tbase` | 1% (462) | E4 semi_edge, Base teacher | v2s | 24k | 1 | 0.162 | 0.658 | 0.762 | 0.932 | 0.974 | 0.072 | 12k | 0.207 | 0.816 | 0.705 |
 | `v2s_e4_1_5_tbase` | 5% (2,312) | E4 semi_edge, Base teacher | v2s | 24k | 1 | 0.151 | 0.635 | 0.788 | 0.943 | 0.978 | 0.067 | 21k | 0.160 | 0.622 | 0.793 |
 | `small_long_100` | 100% (46,248) | E1 gt + EMA, mirror-image validation | small | 48k | 1 | 0.152 | 0.585 | 0.787 | 0.952 | 0.987 | 0.065 | 21k | 0.154 | 0.590 | 0.775 |
+| `small_long_100 2` | 100% (46,248) | E1 gt + EMA, mirror-image validation (repeat of seed 0) | small | 48k | 1 | 0.153 | 0.597 | 0.781 | 0.954 | 0.989 | 0.065 | 15k | 0.154 | 0.596 | 0.774 |
+| `small_long_100_seeds` | 100% (46,248) | E1 gt + EMA, mirror-image validation | small | 48k | 2 (seeds 1, 2) | 0.148 ± 0.001 | 0.579 | 0.790 | 0.954 | 0.989 | 0.064 | 18k/30k | 0.150 ± 0.000 | 0.583 | 0.783 |
+| `small_ftm_100` | 100% (46,248) | E4 semi_edge + EMA, teacher fine-tuned on all labels, metric loss, mirror-image validation | small | 48k | 1 | 0.148 | 0.579 | 0.791 | 0.953 | 0.989 | 0.064 | 33k | 0.149 | 0.581 | 0.789 |
+| `small_ftm_100_seeds` | 100% (46,248) | E4 semi_edge + EMA, teacher fine-tuned on all labels, metric loss, mirror-image validation | small | 48k | 2 (seeds 1, 2) | 0.149 ± 0.001 | 0.579 | 0.791 | 0.953 | 0.988 | 0.064 | 24k/42k | 0.150 ± 0.001 | 0.582 | 0.788 |
+| `v2s_long_100` | 100% (46,248) | E1 gt + EMA, mirror-image validation | v2s | 48k | 1 | 0.135 | 0.534 | 0.824 | 0.963 | 0.991 | 0.058 | 39k | 0.135 | 0.538 | 0.823 |
+| `v2s_ftm_100` | 100% (46,248) | E4 semi_edge + EMA, teacher fine-tuned on all labels, metric loss, mirror-image validation | v2s | 48k | 1 | 0.132 | 0.525 | 0.836 | 0.964 | 0.991 | 0.057 | 48k | 0.132 | 0.525 | 0.836 |
 
 ---
 
