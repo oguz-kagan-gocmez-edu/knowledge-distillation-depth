@@ -797,8 +797,21 @@ its step for each seed); **final** = the last step. δ1–δ3: share of pixels w
 | `v2s_best_5_tbase` | 5% (2,312) | E4 semi_edge + decay + GT mask + strong aug, Base teacher | v2s | 24k | 1 | 0.142 | 0.558 | 0.812 | 0.959 | 0.989 | 0.061 | 24k | 0.142 | 0.558 | 0.812 |
 | `v2s_e4_1_5_tbase` | 1% (462) | E4 semi_edge, Base teacher | v2s | 24k | 1 | 0.162 | 0.658 | 0.762 | 0.932 | 0.974 | 0.072 | 12k | 0.207 | 0.816 | 0.705 |
 | `v2s_e4_1_5_tbase` | 5% (2,312) | E4 semi_edge, Base teacher | v2s | 24k | 1 | 0.151 | 0.635 | 0.788 | 0.943 | 0.978 | 0.067 | 21k | 0.160 | 0.622 | 0.793 |
+| `tinyvit_1_5` | 1% (462) | E1 gt | tinyvit | 24k | 1 | 0.174 | 0.616 | 0.741 | 0.945 | 0.987 | 0.072 | 12k | 0.179 | 0.619 | 0.738 |
+| `tinyvit_1_5` | 1% (462) | E4 semi_edge | tinyvit | 24k | 1 | 0.162 | 0.633 | 0.767 | 0.940 | 0.977 | 0.071 | 12k | 0.178 | 0.646 | 0.745 |
+| `tinyvit_1_5` | 5% (2,312) | E1 gt | tinyvit | 24k | 1 | 0.147 | 0.566 | 0.796 | 0.961 | 0.990 | 0.063 | 21k | 0.149 | 0.562 | 0.797 |
+| `tinyvit_1_5` | 5% (2,312) | E4 semi_edge | tinyvit | 24k | 1 | 0.155 | 0.626 | 0.773 | 0.941 | 0.980 | 0.069 | 21k | 0.161 | 0.595 | 0.783 |
+| `tinyvit_ema_1` | 1% (462) | E4 semi_edge + EMA | tinyvit | 24k | 1 | 0.162 | 0.629 | 0.769 | 0.942 | 0.978 | 0.070 | 18k | 0.164 | 0.635 | 0.761 |
+| `tinyvit_best_5` | 5% (2,312) | E4 semi_edge + decay + GT mask + strong aug | tinyvit | 24k | 1 | 0.142 | 0.553 | 0.811 | 0.964 | 0.991 | 0.060 | 24k | 0.142 | 0.553 | 0.811 |
+| `base_5` | 5% (2,312) | E1 gt | base | 24k | 1 | 0.159 | 0.604 | 0.770 | 0.949 | 0.986 | 0.068 | 18k | 0.159 | 0.610 | 0.764 |
+| `base_5` | 5% (2,312) | E4 semi_edge | base | 24k | 1 | 0.166 | 0.673 | 0.741 | 0.932 | 0.978 | 0.074 | 21k | 0.175 | 0.646 | 0.746 |
+| `tinyvit_best_5_seeds` | 5% (2,312) | E4 semi_edge + decay + GT mask + strong aug | tinyvit | 24k | 2 (seeds 1, 2) | 0.139 ± 0.000 | 0.546 | 0.818 | 0.963 | 0.991 | 0.059 | 21k/21k | 0.140 ± 0.000 | 0.541 | 0.820 |
+| `tinyvit_e1_5_seeds` | 5% (2,312) | E1 gt | tinyvit | 24k | 2 (seeds 1, 2) | 0.147 ± 0.002 | 0.560 | 0.797 | 0.961 | 0.990 | 0.062 | 24k/21k | 0.147 ± 0.002 | 0.560 | 0.797 |
+| `tinyvit_e1_1_seeds` | 1% (462) | E1 gt | tinyvit | 24k | 2 (seeds 1, 2) | 0.173 ± 0.001 | 0.624 | 0.737 | 0.942 | 0.987 | 0.072 | 15k/15k | 0.177 ± 0.002 | 0.622 | 0.736 |
+| `tinyvit_ema_1_seeds` | 1% (462) | E4 semi_edge + EMA | tinyvit | 24k | 2 (seeds 1, 2) | 0.164 ± 0.001 | 0.637 | 0.763 | 0.940 | 0.979 | 0.071 | 12k/15k | 0.166 ± 0.001 | 0.654 | 0.751 |
+| `tinyvit_ftm_ema_1` | 1% (462) | E4 semi_edge + EMA, fine-tuned teacher, metric loss | tinyvit | 24k | 1 | 0.145 | 0.542 | 0.806 | 0.963 | 0.991 | 0.061 | 24k | 0.145 | 0.542 | 0.806 |
 | `small_long_100` | 100% (46,248) | E1 gt + EMA, mirror-image validation | small | 48k | 1 | 0.152 | 0.585 | 0.787 | 0.952 | 0.987 | 0.065 | 21k | 0.154 | 0.590 | 0.775 |
-| `small_long_100 2` | 100% (46,248) | E1 gt + EMA, mirror-image validation (repeat of seed 0) | small | 48k | 1 | 0.153 | 0.597 | 0.781 | 0.954 | 0.989 | 0.065 | 15k | 0.154 | 0.596 | 0.774 |
+| `small_long_100_repeat` | 100% (46,248) | E1 gt + EMA, mirror-image validation (repeat of seed 0) | small | 48k | 1 | 0.153 | 0.597 | 0.781 | 0.954 | 0.989 | 0.065 | 15k | 0.154 | 0.596 | 0.774 |
 | `small_long_100_seeds` | 100% (46,248) | E1 gt + EMA, mirror-image validation | small | 48k | 2 (seeds 1, 2) | 0.148 ± 0.001 | 0.579 | 0.790 | 0.954 | 0.989 | 0.064 | 18k/30k | 0.150 ± 0.000 | 0.583 | 0.783 |
 | `small_ftm_100` | 100% (46,248) | E4 semi_edge + EMA, teacher fine-tuned on all labels, metric loss, mirror-image validation | small | 48k | 1 | 0.148 | 0.579 | 0.791 | 0.953 | 0.989 | 0.064 | 33k | 0.149 | 0.581 | 0.789 |
 | `small_ftm_100_seeds` | 100% (46,248) | E4 semi_edge + EMA, teacher fine-tuned on all labels, metric loss, mirror-image validation | small | 48k | 2 (seeds 1, 2) | 0.149 ± 0.001 | 0.579 | 0.791 | 0.953 | 0.988 | 0.064 | 24k/42k | 0.150 ± 0.001 | 0.582 | 0.788 |
