@@ -416,7 +416,7 @@ below are kept as written before the cancellation.
 
 **Why `vit11` and `mvit`:** TinyViT-5M is the strongest student of its size, but the only
 transformer, and it is compared with CNNs two to four times larger. `vit11` puts a transformer next
-to b3 at the same size (10.9M against 11.3M, both with a 64-wide decoder), so Table 5 shows whether
+to b3 at the same size (10.9M against 11.3M, both with a 64-wide decoder), so Table 4 of the report shows whether
 the transformer advantage and the smaller teacher gain hold at equal size. `mvit` asks whether the
 advantage comes from attention or from TinyViT itself: MobileViTv2 mixes convolutions with linear
 attention, has a stride-2 feature map that feeds the decoder's last skip (TinyViT has none), and was

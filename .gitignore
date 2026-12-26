@@ -39,12 +39,13 @@ docs/report/supplementary.pdf
 .vscode/
 .idea/
 
-# Course material (not ours to publish)
-docs/course/
-
-# Agent files from another project
+# Personal files that stay on this computer (course material, notes, old drafts)
+local/
 .claude/
+
+# Models exported for Hugging Face
 hf_export/
+
 # Places365 images (terms forbid redistribution)
 places_indoor*.zip
 val_large/
@@ -53,5 +54,3 @@ val_large/
 # Paper PDFs (arXiv licenses do not allow redistribution; fetch them with papers/fetch.sh)
 papers/*.pdf
 
-# test_project/: local tryout of the published models on personal photos, never pushed
-test_project/
