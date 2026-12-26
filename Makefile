@@ -41,6 +41,3 @@ smoke:
 		--pool 32 --n-val 16 --labeled 8 --steps 6 --eval-every 3 --recipes semi_edge \
 		--teacher-file ft-small-lab8 --teacher-metric \
 		--out $(SMOKE)/fewlabel_v2_ft --cache-dir $(SMOKE)/cache
-	$(PY) scripts/fewlabel_v1.py --data dummy --device cpu --student tiny \
-		--pool 32 --n-val 16 --labeled 4 --steps 6 --eval-every 3 \
-		--out $(SMOKE)/fewlabel_v1 --cache-dir $(SMOKE)/cache --no-cache

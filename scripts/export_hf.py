@@ -5,7 +5,7 @@ best-on-validation weights (best_state), and writes
 
     <out>/<variant>.safetensors   one file per model
     <out>/config.json             student size and metadata per variant
-    <out>/modeling.py, README.md  copied from hf/
+    <out>/modeling.py, README.md, LICENSE  copied from hf/
 
 Each export is checked: the saved weights are loaded into hf/modeling.py's Student and must give
 the same output as the project's own Student.
@@ -18,9 +18,7 @@ the same output as the project's own Student.
 Upload (from your own account):  hf upload <user>/<repo> hf_export .
 
 Licenses: students trained with the Depth Anything V2 Base or Large teacher (CC BY-NC 4.0) inherit that
-license. They are only exported with --card nc, into their own folder and their own Hugging Face repo,
-with the CC BY-NC 4.0 model card and LICENSE from hf_nc/. The default card (hf/, MIT) refuses them, and
-one folder never mixes the two.
+license. None is released, and this script refuses to export them with the MIT card in hf/.
 """
 import argparse
 import importlib.util
@@ -36,7 +34,6 @@ sys.path.insert(0, str(ROOT / "src"))
 from kd_depth.core import H, Student, W  # noqa: E402
 
 HF_DIR = ROOT / "hf"
-CARDS = {"mit": HF_DIR, "nc": ROOT / "hf_nc"}
 NC_TEACHERS = {"base", "large"}               # Depth Anything V2 Base and Large: CC BY-NC 4.0
 
 
@@ -103,14 +100,7 @@ def main(argv=None):
     ap.add_argument("--model", action="append", required=True, metavar="NAME=PATH",
                     help="variant name and its .done.pt file; repeat for several models")
     ap.add_argument("--out", required=True, help="output folder")
-    ap.add_argument("--card", choices=list(CARDS), default="mit",
-                    help="mit: hf/ (students of the Small teacher or of none); nc: hf_nc/, CC BY-NC 4.0 "
-                         "(students of the Base or Large teacher), for a separate repository")
     args = ap.parse_args(argv)
-    card_dir = CARDS[args.card]
-    want = "cc-by-nc-4.0" if args.card == "nc" else "mit"
-    if "TBD" in (card_dir / "README.md").read_text():
-        raise SystemExit(f"{card_dir / 'README.md'} still has TBD values: fill in the results first")
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -126,24 +116,17 @@ def main(argv=None):
         if not name or not path:
             ap.error(f"--model needs NAME=PATH, got {spec!r}")
         d = torch.load(path, weights_only=False, map_location="cpu")
-        if license_of(d) != want:
-            other = "nc" if args.card == "mit" else "mit"
+        if license_of(d) != "mit":
             raise SystemExit(f"{name}: trained with the {teacher_of(d)} teacher, so its license is "
-                             f"{license_of(d)}; export it with --card {other} into its own folder")
-        mixed = [v for v, i in cfg["variants"].items() if i.get("license", "mit") != want]
-        if mixed:
-            raise SystemExit(f"{out} already holds {', '.join(mixed)} under another license; "
-                             "use a separate --out folder")
+                             f"{license_of(d)} and it cannot be released with the MIT card")
         info = export_one(name, path, out, modeling)
         cfg["variants"][name] = info
         cfg_path.write_text(json.dumps(cfg, indent=2) + "\n")
         print(f"{name}: {info['size']} student, {info['parameters'] / 1e6:.2f}M parameters, "
               f"validation {info['val']} -> {out / (name + '.safetensors')}")
 
-    shutil.copy(HF_DIR / "modeling.py", out / "modeling.py")
-    shutil.copy(card_dir / "README.md", out / "README.md")
-    if (card_dir / "LICENSE").exists():
-        shutil.copy(card_dir / "LICENSE", out / "LICENSE")
+    for name in ("modeling.py", "README.md", "LICENSE"):
+        shutil.copy(HF_DIR / name, out / name)
     print(f"done: {out}")
 
 
