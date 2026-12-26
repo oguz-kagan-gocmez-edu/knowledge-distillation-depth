@@ -341,8 +341,8 @@ first; the export refuses a card that still has them.
 best 5% recipe, and 0.162 and 0.151 with E4 at 1% and 5%: the same as with the Small teacher (0.142,
 0.161, 0.151), although the Base teacher itself is slightly better (0.106 against 0.110 with per-image
 scaling). A larger student does not change the earlier finding that a larger teacher does not help.
-`hf_nc/` and the license check in `scripts/export_hf.py` stay, in case a Base or Large student is
-ever released.
+The separate card (`hf_nc/`) and the `--card nc` option were removed later, as nothing was released;
+`scripts/export_hf.py` still refuses students of the Base or Large teacher.
 
 **Why `tinyvit_1_5` and `base_5`:** every student so far is a CNN, while the teacher is a ViT. Feature
 imitation from a ViT into a CNN is known to be hard (DisDepth), but our teacher term uses only the

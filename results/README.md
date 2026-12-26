@@ -335,7 +335,7 @@ The same v2s runs as above with Depth Anything V2 Base (97.5M) instead of Small 
   Base teacher itself is better (aligned reference 0.106 against 0.110).
 - **Plain E4 at 1% is unstable with the Base teacher too:** the best step is 12k (0.162), and the last
   step jumps to 0.207.
-- Since there is no gain, no Base-teacher student is released (see `hf_nc/` and
+- Since there is no gain, no Base-teacher student is released (see
   `docs/official_runs.md`).
 
 ### `finetuned`: the teacher fine-tuned on the same labels (validation only)
@@ -810,7 +810,8 @@ its step for each seed); **final** = the last step. δ1–δ3: share of pixels w
 ## Pilot runs
 
 Validation on **300 images** from held-out rooms (`feasibility`: 200 random images, not split
-by room). These runs were used to choose the setup.
+by room). These runs were used to choose the setup. The script of `fewlabel_v1` was replaced by
+`fewlabel_v2.py` and removed; it is in the git history (last in commit `dfb9d31`).
 
 ### 5,000-image pool (Apple M4 Pro)
 
