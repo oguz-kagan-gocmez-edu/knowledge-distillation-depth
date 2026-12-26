@@ -8,14 +8,14 @@ Each folder has `report.json` (full config and metrics), `examples.png` and, for
 - **Students:** tiny (~1M), small (3.15M, the default), base (~4M), b3 (11.3M) and v2s (20.7M).
 - **Recipes:** E1 `gt` (labels only), E2 `gt_t` (+ teacher on labeled images), E3 `semi`
   (+ teacher on all images), E4 `semi_edge` (E3 + edge loss).
-- **Metrics:** validation for every run. The 654 test images were evaluated once, after the
+- **Metrics:** validation for every run. The main study was evaluated on the 654 test images once, after the
   training runs ended ([Test set](#test-set)). "Best" is the checkpoint with the lowest
   validation AbsRel; "final" is the last step.
 
 Contents:
 
 1. [Official runs](#official-runs): 1,000 validation images, Colab L4
-2. [Test set](#test-set): the 654 NYU test images, evaluated once
+2. [Test set](#test-set): the 654 NYU test images
 3. [All official results](#all-official-results): every run with every metric
 4. [Pilot runs](#pilot-runs): 300 validation images (not comparable with the official runs)
 5. [Run history notes](#run-history-notes)
@@ -55,11 +55,12 @@ optimistic upper bound.
 
 Batch 1, model only, median of 50 passes (`scripts/measure_speed.py --students
 tiny,small,base,b2,b3,v2s --teachers small,base`, `results/speed`). The teachers get 686×518 for a
-640×480 NYU image; the small student needs 144× fewer FLOPs than the Small teacher and is 5× faster.
+640×480 NYU image; the small student needs 144× fewer FLOPs than the Small teacher and is 5× faster
+(1.2× faster than the teacher at the students' input size).
 At batch 1 the GPU time of the students is mostly launch overhead, so it shrinks less than the
 FLOPs. CPU numbers are in `results/speed`: PyTorch on macOS has no fast depthwise convolution, so
 there the students are not faster than the teacher at the same input size (v2s, whose first stages
-use plain convolutions, is the exception). The b2, b3 and v2s students and the Base teacher were
+use plain convolutions, is the fastest student at 72 ms, against 27 ms for the teacher). The b2, b3 and v2s students and the Base teacher were
 added after the test set for the larger-student runs; the other rows are unchanged from the first
 measurement (within 0.5 ms).
 
@@ -70,7 +71,7 @@ measurement (within 0.5 ms).
 | 1% | 462 | 3 | 0.199 | 0.176 | −11.2% | **0.175** | **−12.1%** | 0.189 | −5.0% | `fix_1_short`, `decay_1_5_25`, `gtmask_decay` |
 | 5% | 2,312 | 3 | 0.166 | 0.170 | +2.5% | 0.163 | −1.8% | **0.159** | **−4.2%** | `main_5_short`, `decay_1_5_25`, `gtmask_decay` |
 | 25% | 11,562 | 1 | 0.156 | 0.168 | +7.7% | 0.159 | +1.9% | **0.154** | **−1.3%** | `budgets_25_100`, `decay_1_5_25`, `gtmask_decay` |
-| 100% | 46,248 | 1 | **0.153** | 0.164 | +7.2% | 0.157 | +2.6% | 0.157 | +2.6% | `budgets_25_100`, `decay_100`, `gtmask_decay` |
+| 100% | 46,248 | 1 | **0.153** | 0.164 | +7.2% | 0.157 | +2.3% | 0.157 | +2.0% | `budgets_25_100`, `decay_100`, `gtmask_decay` |
 
 Best-checkpoint AbsRel; teacher decay runs have one seed. With a constant weight the teacher helps
 with very few labels and hurts with many. Letting its weight fall to 0 over the second half
@@ -123,7 +124,8 @@ E1 and E4 are from `fix_1_short` and `main_5_short` (3 seeds).
 | small (MobileNetV3-Large, 3 seeds) | 3.15M | 0.199 | 0.176 | −11.2% | 0.200 → 0.181 |
 | base (EfficientNet-B0) | ~4M | 0.190 | 0.174 | −8.5% | 0.196 → 0.184 |
 
-- The teacher helps by about the same amount at every size.
+- The teacher helps at every size, by 8.5% to 11.2% (one seed for tiny and base). Among these three
+  there is no clear trend with size; the larger b3 and v2s students gain less (see below).
 - The small student with the teacher (0.176) beats the base student without it (0.190).
 - Base E1 overfits: validation rises after 12k steps (0.190 → 0.196) while its training SILog
   falls to 0.046.
@@ -235,7 +237,7 @@ small 3.15M student)
 - A 35% larger student gives at most a small gain: −2% at 25% (one seed, outside the 3-seed spread
   of the small student) and nothing at 100%.
 - The b3 student is 6% better than the small one with all labels (0.144 vs 0.153; RMSE 0.574 vs
-  0.595, δ1 0.802 vs 0.781). One seed, but the gap is larger than the ~2.6% between two nearly
+  0.595, δ1 0.802 vs 0.781). One seed, but the gap is larger than the ~2% between two nearly
   equal runs at this budget (see `gtmask_decay`). So student size does limit the result once labels
   are plentiful, at 3.6× the parameters and 2× the GPU latency. The
   next section has b3 at 1% and 5% labels with a teacher, and the larger v2s student.
@@ -304,7 +306,7 @@ vision transformer. Its runs are `tinyvit_1_5`, `tinyvit_ema_1`, `tinyvit_best_5
 | small (MobileNetV3-L) | 3.15M | 0.199 ± 0.001 | 0.176 ± 0.001 | 0.166 ± 0.001 | 0.159 ± 0.001 | 0.153 |
 | b3 (EfficientNet-B3) | 11.28M | 0.183 | 0.165 | 0.152 ± 0.001 | 0.149 ± 0.002 | 0.144 |
 | v2s (EfficientNetV2-S) | 20.70M | 0.175 | 0.161 | 0.145 | 0.142 | **0.136** |
-| TinyViT-5M | 5.19M | 0.174 ± 0.001 | 0.163 ± 0.002 (EMA) | 0.147 ± 0.002 | **0.140 ± 0.002** | – |
+| TinyViT-5M | 5.19M | 0.174 ± 0.001 | 0.163 ± 0.001 (EMA) | 0.147 ± 0.001 | **0.140 ± 0.001** | – |
 
 The best 5% recipe is E4 with teacher decay, GT mask and strong perturbation.
 
@@ -522,7 +524,7 @@ batch (also those drawn from the pool), teacher and edge losses only on unlabele
 - At 5% and 25% this is the best setting so far, 1–3% below E4 + decay (one seed, within noise).
 - At 100% every image is labeled, so the teacher and edge losses are 0 for the whole run and it is
   E1 with a different sampler. It gets 0.157 against 0.153 for E1: two runs of nearly the same
-  setup differ by ~2.6%, a direct estimate of seed-to-seed noise.
+  setup differ by ~2% (0.0031), a direct estimate of seed-to-seed noise.
 
 ### `gtmask_seeds`, `e1_25_seeds`: three seeds at 5% and 25% (validation)
 

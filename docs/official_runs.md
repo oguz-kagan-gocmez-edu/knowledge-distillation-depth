@@ -65,8 +65,8 @@ notebooks with **different** `RUN_NAME`s can run at the same time on two L4 sess
 | `feat20_5_seeds` | `feat20_1_5` at 5% with seeds 1 and 2; validation only | 24k | 2 | 1 | done: 0.166 ± 0.001 over seeds 0–2 |
 | `tinyvit_1_5`, `base_5` | E1 and E4 at 1% and 5% with a vision transformer student (TinyViT-5M, 5.2M), and E1 and E4 at 5% with the base student (EfficientNet-B0, 4.2M); validation only | 24k | 6 | 3–4 | done: TinyViT E1 0.174 and 0.147, E4 0.162 and 0.155; base at 5%: E1 0.159, E4 0.166 |
 | `vit_reg` | TinyViT E4 at 1% with `--ema 0.999` (`tinyvit_ema_1`), and the best 5% recipe with TinyViT (`tinyvit_best_5`); validation only | 24k | 2 | 1 | done: 0.162 (final 0.164, without EMA 0.178) and 0.142 |
-| `vit_seeds` | `tinyvit_best_5` and TinyViT E1 at 5% with seeds 1 and 2 (`tinyvit_best_5_seeds`, `tinyvit_e1_5_seeds`); validation only | 24k | 4 | 2 | done: best recipe 0.140 ± 0.002, E1 0.147 ± 0.002 over seeds 0–2 |
-| `vit_1_final` | TinyViT at 1%: E4 + EMA and E1 with seeds 1 and 2 (`tinyvit_ema_1_seeds`, `tinyvit_e1_1_seeds`), and E4 + EMA with the fine-tuned metric teacher (`tinyvit_ftm_ema_1`); validation only | 6k + 24k | 5 | ~3 (incl. one fine-tuning and one pass over the pool) | done: E4 + EMA 0.163 ± 0.002 (final 0.165), E1 0.174 ± 0.001 over seeds 0–2; with the fine-tuned metric teacher 0.145 (final 0.145) |
+| `vit_seeds` | `tinyvit_best_5` and TinyViT E1 at 5% with seeds 1 and 2 (`tinyvit_best_5_seeds`, `tinyvit_e1_5_seeds`); validation only | 24k | 4 | 2 | done: best recipe 0.140 ± 0.001, E1 0.147 ± 0.001 over seeds 0–2 |
+| `vit_1_final` | TinyViT at 1%: E4 + EMA and E1 with seeds 1 and 2 (`tinyvit_ema_1_seeds`, `tinyvit_e1_1_seeds`), and E4 + EMA with the fine-tuned metric teacher (`tinyvit_ftm_ema_1`); validation only | 6k + 24k | 5 | ~3 (incl. one fine-tuning and one pass over the pool) | done: E4 + EMA 0.163 ± 0.001 (final 0.165), E1 0.174 ± 0.001 over seeds 0–2; with the fine-tuned metric teacher 0.145 (final 0.145) |
 | `vit11` | TinyViT-11M (`--student tinyvit11`, 10.9M, the size of b3): E1 at 1% and 5% (`tinyvit11_e1_1_5`), E4 + EMA at 1% (`tinyvit11_ema_1`) and the best 5% recipe (`tinyvit11_best_5`); validation only | 24k | 4 | ~4–5 | cancelled: no GPU time left |
 | `mvit` | MobileViTv2-1.0 (`--student mvitv2`, 4.6M, the size of TinyViT-5M): the same four runs (`mvitv2_e1_1_5`, `mvitv2_ema_1`, `mvitv2_best_5`); validation only | 24k | 4 | ~3–4 | cancelled: no GPU time left |
 | `beat_small` | the small student with all labels, 48k steps, EMA and mirror-image validation (`--flip-eval`): labels only (`small_long_100`) and E4 from the teacher fine-tuned on all labels, in meters (`small_ftm_100`); validation only | 24k + 48k | 1 + 2 | ~3 (incl. fine-tuning the teacher on all labels and one pass over the pool) | done: teacher itself 0.090; `small_long_100` 0.152 (repeat 0.153), `small_ftm_100` 0.148 |
@@ -138,7 +138,7 @@ before it; evaluated on the test set in `test_seeds`.
 **Why `e1_25_seeds`:** at 100% labels `gtmask_decay` turns the teacher off on every image, so it
 trains like E1: the training loss matches E1 to the third decimal at every evaluation and the
 teacher loss stays at 0. Its validation AbsRel still ends at 0.157 against 0.153 for E1, only
-because the batches come in another order. So one seed can move AbsRel by ~0.004 (~2.5%) at 25–100%,
+because the batches come in another order. So one seed can move AbsRel by ~0.003 (~2%) at 25–100%,
 and the 25% results (E1 0.156, E4 + decay 0.159, GT mask 0.154) cannot be told apart yet. E1 at 25%
 has one seed; these two runs give it a 3-seed mean next to `gtmask_seeds`. The two groups can run at
 the same time on two sessions. Run after the test set, like `gtmask_seeds`.
@@ -381,8 +381,8 @@ matches the 20.7M v2s student with the same recipe (0.142; b3 0.147). The gain o
 close to the noise of one seed, so `vit_seeds` repeats both with seeds 1 and 2 before the report uses
 it. `RUN_NAME = "vit_seeds"` runs both.
 
-**Outcome of `vit_seeds`:** over seeds 0–2, the best 5% recipe with TinyViT gives 0.140 ± 0.002
-(0.142, 0.139, 0.138) and E1 0.147 ± 0.002 (0.147, 0.145, 0.148): 4.8% lower AbsRel, and the worst
+**Outcome of `vit_seeds`:** over seeds 0–2, the best 5% recipe with TinyViT gives 0.140 ± 0.001
+(0.142, 0.139, 0.138) and E1 0.147 ± 0.001 (0.147, 0.145, 0.148): 4.8% lower AbsRel, and the worst
 seed of the recipe is better than the best seed of E1. At the final step the gap is the same (0.140
 against 0.148). So with TinyViT the teacher helps at 5% too, once real depth sets the scale at the end
 of training. For the small student the same recipe gives 0.159 ± 0.001 (`strongaug_decay_5`).
@@ -397,14 +397,14 @@ in training, so this tests whether the gains add up. The notebook fine-tunes the
 (~10 min) and writes its depth for the pool (~12 min) when `ft-small-lab462` is not on Drive yet.
 `RUN_NAME = "vit_1_final"` runs all three.
 
-**Outcome of `vit_1_final`:** over seeds 0–2, TinyViT E4 + EMA at 1% gives 0.163 ± 0.002 (final
-0.165 ± 0.002) and E1 0.174 ± 0.001 (final 0.178 ± 0.002), so the teacher helps by 6% at 1% with all
+**Outcome of `vit_1_final`:** over seeds 0–2, TinyViT E4 + EMA at 1% gives 0.163 ± 0.001 (final
+0.165 ± 0.001) and E1 0.174 ± 0.001 (final 0.178 ± 0.002), so the teacher helps by 6% at 1% with all
 three seeds below every E1 seed. EMA keeps the final model close to the best one for every seed
 (gap ≤ 0.002, against 0.016 for plain E4 at seed 0). Stacking the fine-tuned metric teacher on top
 gives 0.145 (one seed), 16% below E1 and 11% below E4 + EMA with the frozen teacher. The error falls
 until the last step and the final model is the best one, as the teacher in meters also fixes the
 scale (x0.99 throughout). With 462 labels this matches TinyViT E1 with five times as many labels
-(0.147 ± 0.002 at 5%) and v2s E1 at 5% (0.145). The fine-tuned teacher itself is still better
+(0.147 ± 0.001 at 5%) and v2s E1 at 5% (0.145). The fine-tuned teacher itself is still better
 (0.106 as is).
 
 **Cancelled runs:** `vit11` and `mvit` were not run for lack of GPU time. `small_ftm_100` and `beat_v2s`

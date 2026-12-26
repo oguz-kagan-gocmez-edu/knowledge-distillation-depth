@@ -27,8 +27,9 @@ average. The dark areas in `b3-5pct` and `v2s-5pct` are mistakes: that door is a
 ## Main result
 
 **With labels for only 1% of the photos, the teacher cuts the student's error by 13%. With many labels
-it stops helping.** The student is 8× smaller than the teacher and 5× faster (8.5 ms against 45 ms per
-image on an Apple M4 Pro GPU).
+it stops helping.** The student is 8× smaller than the teacher. It is also 5× faster when
+each model gets its own input size (8.5 ms at 256×192 against 45 ms at 686×518, on an Apple M4 Pro
+GPU). With a teacher input of 252×196, close to the student's, the difference is only 1.2× (10.1 ms).
 
 Average error on the 654 test photos (AbsRel: 0.15 means about 15% off; lower is better):
 
@@ -189,7 +190,8 @@ If it stops, run the same command again: it continues from the last checkpoint.
 Read in this order, and stop when you know enough:
 
 1. This page
-2. [The report](docs/report/report.pdf): the whole study in 16 pages
+2. [The report](docs/report/report.pdf): the whole study in 15 pages, with a short
+   [supplement](docs/report/supplementary.pdf)
 3. [results/README.md](results/README.md): every run and every number. It is long; use it to look
    things up
 4. [docs/official_runs.md](docs/official_runs.md): why each run was made
