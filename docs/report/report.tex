@@ -13,7 +13,11 @@
 \usepackage{graphicx}
 \usepackage{enumitem}
 \usepackage{caption}
-\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\definecolor{link}{RGB}{0,70,160}
+\usepackage[colorlinks=true, citecolor=link, linkcolor=link, urlcolor=link]{hyperref}
+% Bold blue numbers in the reference list, easy to find after a click on a citation
+\makeatletter\renewcommand{\@biblabel}[1]{\textbf{\textcolor{link}{[#1]}}}\makeatother
 
 \graphicspath{{../../figures/}}
 \setlist{itemsep=1pt, topsep=3pt}
@@ -34,12 +38,13 @@
 \begin{abstract}
 \noindent
 Training a depth model needs real depth maps, which are costly to collect, and the most accurate
-models are too big for small devices. In this project I train a small student network (3.15M
+models are too big for small devices. This project trains a small student network (3.15M
 parameters) with only a few labeled images and the help of a big teacher, Depth Anything V2 Small
 (24.8M parameters). The teacher gives relative depth for every image, also for the ones without a
-label. I keep the real depth for 1\%, 5\%, 25\% or 100\% of the NYU Depth V2 training images and
-compare with the same student trained on the labels alone. With 1\% of the labels (462 images) the
-teacher reduces the test AbsRel by 13\% (0.195 to 0.169, three seeds). The gain gets smaller with
+label. The real depth is kept for 1\%, 5\%, 25\% or 100\% of the NYU Depth V2 training images, and the
+result is compared with the same student trained on the labels alone. With 1\% of the labels (462 images)
+the teacher reduces the absolute
+relative error (AbsRel) on the test set by 13\% (0.195 to 0.169, three seeds). The gain gets smaller with
 more labels, and from 25\% on a fixed teacher weight even hurts. Turning the teacher off slowly and
 not using it on labeled images fixes most of this. The teacher mainly improves the shape of the depth
 map; the metric scale still has to come from the labels. The student is 8$\times$ smaller than the
@@ -63,24 +68,25 @@ unknown scale and shift for each image, so it cannot teach depth in meters by it
 needs two signals: a few real depth maps for the scale, and the teacher for the rest.
 
 The question of this project is \textbf{when the teacher helps a very small student and when it does
-not}. I keep real depth for only a part of the NYU Depth V2~\cite{silberman2012} training images
-(1\%, 5\%, 25\% or 100\%), train the same student with and without the teacher, and use the standard
-test set only at the end. The main findings are:
+not}. Real depth is kept for only a part of the NYU Depth V2~\cite{silberman2012} training images (1\%,
+5\%, 25\% or 100\%), the same student is trained with and without the teacher, and the standard test set
+is used only at the end. The main findings are:
 \begin{itemize}
-  \item With 1\% labels the teacher clearly helps: $-13\%$ test AbsRel. It also helped for every
-        labeled subset, student size and regularizer I tried, by 4\% to 13\%.
+  \item With 1\% labels the teacher clearly helps: $-13\%$ absolute relative error
+        (AbsRel) on the test set. It also helped for every
+        tested labeled subset, student size and regularizer, by 4\% to 13\%.
   \item The gain gets smaller with more labels, and with a fixed weight the teacher hurts from 25\%
         on. Two simple changes remove most of the harm: letting the teacher weight go to zero, and not
         using the teacher on labeled images.
   \item The teacher improves the \emph{shape} of the depth map much more than its \emph{scale}. At
         1\% labels the scale error is about the same with and without it.
-  \item I also varied seven hyperparameters (Table~\ref{tab:hyper}). The teacher weight is the most
-        important one. With a quarter of the default weight
+  \item Of the seven hyperparameters that were varied (Table~\ref{tab:hyper}), the teacher weight is the
+  most important one. With a quarter of the default weight
         almost all of the gain at 1\% is lost.
   \item Larger students also gain from the teacher, but less (on validation $-8\%$ at 1\% for a 21M
         student, compared with $-11\%$ for the small one).
-  \item I tried eight changes to the distillation recipe (Table~\ref{tab:kdsummary}). At 1\% labels only
-        one clearly helps: fine-tuning the teacher on the same few labels first. It gives another
+  \item Eight changes to the distillation recipe were tried (Table~\ref{tab:kdsummary}). At 1\% labels
+  only one clearly helps: fine-tuning the teacher on the same few labels first. It gives another
         8--9\% at 1\% and 5\% labels, but nothing measurable with all labels.
 \end{itemize}
 The code, run logs and results are public.\footnote{\url{https://github.com/oguz-kagan-gocmez-edu/knowledge-distillation-depth}}
@@ -89,20 +95,21 @@ The code, run logs and results are public.\footnote{\url{https://github.com/oguz
 \section{Related Work}
 
 \paragraph{Supervised monocular depth.} Eigen et al.~\cite{eigen2014} trained the first deep
-network for depth from a single image and proposed the scale-invariant log loss, which I use on the
-labeled images. Later models improved the accuracy on NYU with deeper encoders and better decoders:
+network for depth from a single image and proposed the scale-invariant log loss, which is used here on
+the labeled images. Later models improved the accuracy on NYU with deeper encoders and better decoders:
 Laina et al.~\cite{laina2016} (a fully convolutional ResNet-50), DORN~\cite{fu2018} (depth as
 ordinal regression) and BTS~\cite{lee2019} (local planar guidance). They are all large and use every
 label.
 
 \paragraph{Lightweight depth.} FastDepth~\cite{wofk2019} showed that a MobileNet encoder with a
-light decoder runs in real time on embedded hardware. My student has the same kind of design, with a
-MobileNetV3~\cite{howard2019} or EfficientNet-B0~\cite{tan2019} encoder. The difference is that I
-train it with few labels and a teacher.
+light decoder runs in real time on embedded hardware. The student in this project has the same kind of
+design, with a
+MobileNetV3~\cite{howard2019} or EfficientNet-B0~\cite{tan2019} encoder. The difference is that it is
+trained with few labels and a teacher.
 
 \paragraph{Relative depth and foundation models.} MiDaS~\cite{ranftl2022} trained on many
 datasets with different scales by using a scale-and-shift-invariant loss and a gradient-matching
-loss. I use both for the teacher term. Depth Anything~\cite{yang2024dav1} and Depth Anything
+loss. Both are used here for the teacher term. Depth Anything~\cite{yang2024dav1} and Depth Anything
 V2~\cite{yang2024dav2} extended this idea to millions of pseudo-labeled images and are now among
 the strongest relative depth models. Depth Anything is also trained by distillation: a large teacher
 labels unlabeled images, and the student learns them under strong perturbations.
@@ -111,21 +118,22 @@ labels unlabeled images, and the student learns them under strong perturbations.
 into a mobile one, with every label available. Hu et al.~\cite{hu2021kd} distilled a metric ResNet-34
 teacher into a 1.7M MobileNetV2 student on NYU and added unlabeled ScanNet images, again with all
 NYU labels. Distill Any Depth~\cite{he2025distill} and ZipDepth~\cite{tosi2026zipdepth} distill a
-foundation model with losses similar to mine, but their students predict relative depth and see no
+foundation model with losses similar to the ones used here, but their students predict relative depth and see no
 real depth (ZipDepth uses 14.1M images). DepthART~\cite{xue2026depthart} (6--33M) and Huang and
 Chen~\cite{huang2026light} (14--21M) distill Depth Anything into small students for NYU, but with a
-fixed set of labels. My project looks at the opposite end: a very small metric student, one dataset,
-one GPU and only a few labeled images. I did not find earlier work that measures how much a depth
+fixed set of labels. This project looks at the opposite end: a very small metric student, one dataset,
+one GPU and only a few labeled images. No earlier work was found that measures how much a depth
 foundation model helps a small metric student as the labels go from 100\% down to 1\%.
 
 \paragraph{Semi-supervised learning.} Training on labeled images together with teacher targets on
 unlabeled images is a kind of pseudo-labeling, as in Noisy Student~\cite{xie2020} or
-Mean Teacher~\cite{tarvainen2017}. In my case the teacher is frozen, much larger than the student,
+Mean Teacher~\cite{tarvainen2017}. In this project the teacher is frozen, much larger than the student,
 and its targets are only relative. MaskingDepth~\cite{baek2022masking} varies the number of NYU
 labels for a ViT-B depth model that is trained to be consistent with its own predictions. Its gain
 drops from 9\% with 10 labeled images to 1\% with all of them. Lanzillotta et
 al.~\cite{lanzillotta2025} show for classification that distillation helps most when there is little
-data. My results show the same pattern for depth. Turning the teacher off slowly is similar to the
+data. The results of this project show the same pattern for depth. Turning the teacher off slowly is
+similar to the
 teacher annealing of BAM!~\cite{clark2019bam}, and using the teacher only on unlabeled images is the
 usual semi-supervised setup.
 
@@ -133,30 +141,31 @@ usual semi-supervised setup.
 \section{Data}
 
 \paragraph{Dataset.} NYU Depth V2~\cite{silberman2012} contains indoor scenes recorded with a
-Microsoft Kinect. I use the common DenseDepth copy~\cite{alhashim2018}: 50,688 training
+Microsoft Kinect. This project uses the common DenseDepth copy~\cite{alhashim2018}: 50,688 training
 images from 249 rooms with filled depth maps (no missing pixels), and the standard 654-image test
 set (Eigen split) from different rooms. Every image is $640\times480$, and depth is converted to
 meters when it is loaded.
 
 \paragraph{Validation split by room.} Frames from the same room look almost the same, so a random
-validation split would reward memorization. For this reason I hold out 25 complete rooms (10\%) and
-take 1,000 validation images from them. The other 46,248 images from 224 rooms are the training
-\emph{pool}. I made every choice in this report (training length, teacher schedule) on this
-validation set. I evaluated the main study on the 654 test images in one run, after all its
+validation split would reward memorization. For this reason 25 complete rooms (10\%) are held out, and
+1,000 validation images are taken from them. The other 46,248 images from 224 rooms are the training
+\emph{pool}. Every choice in this report (training length, teacher schedule) was made on this validation
+set. The main study was evaluated on the 654 test images in one run, after all its
 training was finished.\footnote{The test images were used two more times, four days later: for two groups
 of extra seeds (Section~\ref{sec:gtmask}), which repeat settings from the main study with new seeds, and
-for the teacher reference in Section~\ref{sec:refs}. No setting was changed because of a test result.} Later experiments (Sections~\ref{sec:hyper}, \ref{sec:larger},
+for the teacher reference in Section~\ref{sec:refs}. No setting was changed because of a test result.}
+Later experiments (Sections~\ref{sec:hyper}, \ref{sec:larger},
 \ref{sec:finetuned} and the supplementary material) are reported on validation only, so the test set did
 not affect any choice.
 
-\paragraph{Label budgets.} To simulate few labels, I keep the real depth for a random subset of
-the pool: 462 (1\%), 2,312 (5\%), 11,562 (25\%) or all 46,248 (100\%) images. The rest are
+\paragraph{Label budgets.} To simulate few labels, the real depth is kept for a random subset of the
+pool: 462 (1\%), 2,312 (5\%), 11,562 (25\%) or all 46,248 (100\%) images. The rest are
 treated as unlabeled. The subset is drawn with a fixed seed, so every recipe at a budget sees the same
-labeled images. I also use two other random 1\% subsets to check if the results depend on this choice.
+labeled images. Two other random 1\% subsets are used to check if the results depend on this choice.
 
 \paragraph{Preprocessing.} For training, images and depth maps are resized to $256\times192$. The
 teacher runs once on each pool and validation image at its own resolution ($686\times518$
-for a $640\times480$ image), and I save its output at $256\times192$ in half precision
+for a $640\times480$ image), and its output is saved at $256\times192$ in half precision
 ($\sim$5\,GB). So the teacher does not have to run during training. The main runs use only one
 augmentation, a random horizontal flip of the image, the depth and the teacher output together.
 
@@ -176,7 +185,8 @@ decoder uses the encoder features at strides 32, 16, 8, 4 and 2. It has a $1\tim
 four stages, each with bilinear upsampling, concatenation with the skip feature and a
 depthwise-separable convolution block, and then a small head. A sigmoid maps the output to
 $[0.001, 10]$ meters. There are six students. The last three are used only in
-Section~\ref{sec:larger} and the supplementary material (TinyViT has no stride-2 features, so its last stage has no
+Section~\ref{sec:larger} and the supplementary material (TinyViT has no stride-2 features, so its last
+stage has no
 skip):
 
 \begin{center}\small
@@ -207,17 +217,19 @@ The loss for a training batch is
 (SILog)~\cite{eigen2014} on the valid pixels of the labeled images in the batch, with
 $d_i = \log \hat{y}_i - \log y_i$:
 \begin{equation}
-  \mathcal{L}_{\text{gt}} = \sqrt{\tfrac{1}{n}\textstyle\sum_i d_i^2 - 0.85\,\big(\tfrac{1}{n}\sum_i d_i\big)^2}.
+  \mathcal{L}_{\text{gt}} = \sqrt{\tfrac{1}{n}\textstyle\sum_i d_i^2 - 0.85\,\big(\tfrac{1}{n}\sum_i
+  d_i\big)^2}.
 \end{equation}
-The factor 0.85 is from BTS~\cite{lee2019} and I did not tune it (Eigen et al.\ use 0.5). With this
+The factor 0.85 is from BTS~\cite{lee2019} and was not tuned (Eigen et al.\ use 0.5). With this
 factor, errors in the shape of the scene cost more than an error in the overall scale. No other term
 sees depth in meters, so the scale is learned only from this term.
 
 \paragraph{Teacher.} The teacher outputs inverse depth $t$, where near pixels have large values. It is
 related to the real depth $y$ approximately by $1/y \approx a\,t + b$, but the scale $a$ and the shift
 $b$ are different for each image. They can be fitted if real depth is available, but not for an
-unlabeled image. So I use a loss that does not depend on $a$ and $b$. I turn the student's depth into inverse depth, $p = 1/\hat{y}$, and normalize each map per image by its
-median and mean absolute deviation, as in MiDaS~\cite{ranftl2022}:
+unlabeled image. So the loss must not depend on $a$ and $b$. The student's depth is turned into inverse
+depth, $p = 1/\hat{y}$, and each map is normalized per image by its median and mean absolute deviation,
+as in MiDaS~\cite{ranftl2022}:
 \begin{equation}
   \tilde{x} = \frac{x - \operatorname{med}(x)}{\tfrac{1}{n}\sum_i |x_i - \operatorname{med}(x)|},
   \qquad
@@ -257,25 +269,28 @@ teacher helps on the same labeled images, E3 adds the unlabeled images, and E4 a
 
 \subsection{Training and evaluation}
 
-Unless I say otherwise, every run uses AdamW~\cite{loshchilov2019} (learning rate $5\cdot10^{-4}$,
+Unless stated otherwise, every run uses AdamW~\cite{loshchilov2019} (learning rate $5\cdot10^{-4}$,
 weight decay $10^{-4}$), a one-cycle schedule~\cite{smith2019} with 10\% warm-up, gradient clipping at
-1.0 and 24,000 steps. I evaluate the model on the 1,000 validation images every 3,000 steps and save
-both the checkpoint with the lowest validation AbsRel (``best'') and the final one. One run of the
-small student takes about 20 minutes on a Colab L4 GPU. In total I trained about 150 runs on the full
+1.0 and 24,000 steps. The model is evaluated on the 1,000 validation images every 3,000 steps. Both the
+checkpoint with the lowest validation AbsRel (``best'') and the final one are saved. One run of the
+small student takes about 20 minutes on a Colab L4 GPU. In total about 150 runs were trained on the full
 pool ($\sim$75 GPU hours).
 
 On the test set the prediction is upsampled from $256\times192$ to $640\times480$ and evaluated
-inside the Eigen crop on pixels between 0.001 and 10\,m, which is the standard NYU protocol. I report
-AbsRel, RMSE (computed per image, then averaged) and $\delta_1$ (fraction of pixels with
+inside the Eigen crop on pixels between 0.001 and 10\,m, which is the standard NYU protocol. The metrics are AbsRel
+(absolute relative error, the mean of $|\hat{y}-y|/y$), RMSE (root mean squared error in meters, computed
+per image, then averaged) and $\delta_1$ (fraction of pixels with
 $\max(\hat{y}/y, y/\hat{y}) < 1.25$). An AbsRel of 0.15 means that the prediction is wrong by about 15\%
-of the true distance on average, which is about 60\,cm for a wall at 4\,m. The predictions are not rescaled per image. Validation scores
+of the true distance on average, which is about 60\,cm for a wall at 4\,m. The predictions are not
+rescaled per image. Validation scores
 are computed at $256\times192$ without the crop. Values with $\pm$ are the mean and the (population)
 standard deviation over three seeds.
 
-\paragraph{Alternatives I considered.} One alternative is to fine-tune the teacher to metric depth first.
-I did not do this in the main runs, because the teacher would learn from the same few labels and could
+\paragraph{Alternatives considered.} One alternative is to fine-tune the teacher to metric depth first.
+This was not done in the main runs, because the teacher would learn from the same few labels and could
 make the same errors as the student. Another is to match the inner features of the teacher and not only
-its output. I used only the output, because then any depth model can be the teacher. I tried both later,
+its output. Only the output is used here, because then any depth model can be the teacher. Both were
+tried later,
 on validation (Section~\ref{sec:finetuned} and Table~\ref{tab:kdsummary}).
 
 %--------------------------------------------------------------------
@@ -284,7 +299,7 @@ on validation (Section~\ref{sec:finetuned} and Table~\ref{tab:kdsummary}).
 \subsection{References}
 \label{sec:refs}
 
-I use two reference points. Predicting a constant (the median depth of the labeled images) gives a
+There are two reference points. Predicting a constant (the median depth of the labeled images) gives a
 validation AbsRel of 0.402. The teacher, after fitting its scale and shift to the real depth \emph{of
 each test image}, gives a test AbsRel of 0.062, RMSE 0.297 and $\delta_1$ 0.956. This is close to the
 0.053 that Depth Anything V2 reports for this model with the same kind of
@@ -294,9 +309,9 @@ saved teacher output is at $256\times192$, there is no crop and the held-out roo
 
 \subsection{Main result: the effect of the teacher by label budget}
 
-In my first feasibility test, with 2,000 fully labeled images, the teacher did not help (AbsRel 0.204
-against 0.202 without it). This is why I moved the project to few labels. In the proposal I expected a
-clear gain at 1--5\% labels that gets smaller with more labels. Figure~\ref{fig:budget} and
+In the first feasibility test, with 2,000 fully labeled images, the teacher did not help (AbsRel 0.204
+against 0.202 without it). This is why the project moved to few labels. The proposal expected a clear
+gain at 1--5\% labels that gets smaller with more labels. Figure~\ref{fig:budget} and
 Table~\ref{tab:test} show the main comparison on the test set.
 
 \begin{figure}[t]
@@ -334,7 +349,7 @@ good as 5\% labels without it (0.169 vs.\ 0.166). These numbers use the checkpoi
 validation. With the models from the last step the gain at 1\% is smaller but still clear, $-10\%$ (0.197
 to 0.177).
 
-\paragraph{More labels.} The gain disappears faster than I expected. At 5\% plain E4 is only 1\%
+\paragraph{More labels.} The gain disappears faster than expected. At 5\% plain E4 is only 1\%
 better than E1, and at 25\% and 100\% it is 2--3\% \emph{worse}.
 
 \subsection{Why the teacher helps: memorization at 1\%}
@@ -362,11 +377,10 @@ validation error is lower.
   \label{fig:epochs}
 \end{figure}
 
-\paragraph{Training length.} My original plan was 63k steps. At 1\%, the three E4 seeds reached their
+\paragraph{Training length.} The original plan was 63k steps. At 1\%, the three E4 seeds reached their
 best validation error at 21k, 12k and 45k steps, and two of them got clearly worse after that (final
 AbsRel 0.196 $\pm$ 0.011) because the predicted scale drifted. With 24k steps this problem was much
-smaller and the best validation error was not worse (0.176 against 0.182), so I used 24k steps for all
-later runs.
+smaller and the best validation error was not worse (0.176 against 0.182), so all later runs use 24k steps.
 
 \subsection{Ablation: which part of the teacher helps}
 
@@ -411,10 +425,10 @@ weight decay ($-13\%$) and dropout ($-6\%$).
 \subsection{Effect of the hyperparameters}
 \label{sec:hyper}
 
-I changed one hyperparameter at a time at 1\% labels, where the teacher matters most, and kept
-the others at their defaults (Table~\ref{tab:hyper}, Figure~\ref{fig:hyper}). All values are
-validation scores. E4 with the defaults gives 0.176 $\pm$ 0.001 over three seeds, so I treat
-differences of about 0.003 or less as noise.
+One hyperparameter was changed at a time at 1\% labels, where the teacher matters most, with the others
+at their defaults (Table~\ref{tab:hyper}, Figure~\ref{fig:hyper}). All values are
+validation scores. E4 with the defaults gives 0.176 $\pm$ 0.001 over three seeds, so differences of about
+0.003 or less are treated as noise.
 
 \begin{table}[t]
 \centering\small
@@ -466,15 +480,15 @@ Learning rates of $5\cdot10^{-4}$ and $10^{-3}$ work equally well, and $2\cdot10
 (+5\%) and a little worse for E4 (+2\%). The gain from the teacher is similar for all three ($-13\%$,
 $-10\%$, $-11\%$), so it does not come from a badly tuned baseline. Augmentation and weight decay improve
 E1 by at most 2\% and leave the gain about the same. Dropout makes both recipes worse, and the gain falls
-to 6\%. I kept the defaults, which are within noise of the best values for the two loss weights and the
-learning rate. I ran these three sweeps after the test evaluation, so they had no influence on it.
+to 6\%. The defaults were kept, as they are within noise of the best values for the two loss weights and the
+learning rate. These three sweeps were run after the test evaluation, so they had no influence on it.
 
 \subsection{Teacher decay}
 \label{sec:decay}
 
 The validation curves (Figure~\ref{fig:curves}) suggested that with many labels the teacher holds
 the student back late in training: E4's training SILog stays near 0.18, while E1 keeps improving.
-So I let the teacher weight go to zero during the second half of training. On validation
+So in this variant the teacher weight goes to zero during the second half of training. On validation
 this removed most of the harm at 25\% and 100\% (E4 0.168 $\to$ 0.159, 0.164 $\to$ 0.157) and also
 improved the 5\% result (0.163). At 1\%, however, the student started to memorize again when the teacher
 was gone (training SILog 0.162 $\to$ 0.098, validation 0.175 $\to$ 0.183 at the last step).
@@ -484,12 +498,13 @@ On the test set E4 with decay is about equal to E1 at 25\% and 100\% (Table~\ref
 \label{sec:gtmask}
 
 In E3 and E4, the four pool images of a batch use only the teacher loss, even if they have a label. So
-at 100\% E4 uses the real depth of half as many images per step as E1. I added a ``GT mask'' option
-that uses the real depth of every labeled image and turns the teacher off for it. At 100\% this means
+at 100\% E4 uses the real depth of half as many images per step as E1. The ``GT mask'' option (GT: ground truth, the
+real depth) uses the
+real depth of every labeled image and turns the teacher off for it. At 100\% this means
 no teacher at all, and the training loss is within 0.001 of E1's. Still, its validation AbsRel was
-0.157 against 0.153 for E1, and the only difference is how the batches are drawn. This showed me that
-one seed can change AbsRel by $\sim$0.003 (2\%) with many labels, so I ran two more seeds of GT mask at 5\%
-and 25\%, and of E1 at 25\%.
+0.157 against 0.153 for E1, and the only difference is how the batches are drawn. This shows that one
+seed can change AbsRel by $\sim$0.003 (2\%) with many labels, so two more seeds were run for GT mask at
+5\% and 25\%, and for E1 at 25\%.
 
 Over three seeds GT mask is the best setting at 5\% (test 0.158 $\pm$ 0.003 vs.\ 0.166 for E1,
 every seed below E1) and at 25\% (0.151 $\pm$ 0.001 vs.\ 0.154). At 1\% it is much
@@ -498,12 +513,13 @@ worse than plain E4 (0.188 vs.\ 0.169). So no single recipe is the best everywhe
 \subsection{Larger teacher and larger student}
 \label{sec:larger}
 
-After the test I also changed the teacher and the student, on validation only. Using Depth
+After the test, other teachers and students were tried, on validation only. Using Depth
 Anything V2 Base (97.5M) or Large (335M) as the teacher stays within seed noise of plain E4
-(Table~\ref{tab:kdsummary}). For the student, I trained b3, v2s and a small vision transformer,
-TinyViT-5M~\cite{wu2022tinyvit}, with the same settings (Table~\ref{tab:larger}). For 5\% labels I use
-the \emph{best 5\% recipe}: E4 with teacher decay, GT mask and strong perturbation of the student's
-unlabeled inputs (supplementary material, Section~S1).
+(Table~\ref{tab:kdsummary}). As students, b3 (EfficientNet-B3), v2s
+(EfficientNetV2-S) and a small vision transformer,
+TinyViT-5M~\cite{wu2022tinyvit}, were trained with the same settings (Table~\ref{tab:larger}). For 5\%
+labels they use the \emph{best 5\% recipe}: E4 with teacher decay, GT mask and strong perturbation (color
+changes and blur) of the student's unlabeled inputs (supplementary material, Section~S1).
 
 \begin{table}[t]
 \centering\small
@@ -525,8 +541,11 @@ Labels & Recipe & small & b3 & v2s & TinyViT \\
 \multicolumn{2}{@{}l}{Teacher effect at 5\% (best 5\% recipe vs.\ E1)} & $-4\%$ & $-2\%$ & $-2\%$ & $-5\%$ \\
 \bottomrule
 \end{tabular}
-\caption{Larger and transformer students on validation (AbsRel $\downarrow$, best checkpoint). $\pm$: three seeds;
-remaining cells one seed. $^\dagger$Without EMA. All b3, v2s and TinyViT runs were made after the test evaluation.}
+\caption{Larger and transformer students on validation (AbsRel $\downarrow$, best checkpoint). $\pm$:
+three seeds;
+remaining cells one seed. EMA: running average of the
+student weights. $^\dagger$Without EMA. All b3, v2s and TinyViT runs were made after the test
+evaluation.}
 \label{tab:larger}
 \end{table}
 
@@ -543,9 +562,9 @@ and it is as good as v2s with a quarter of the parameters.
 \subsection{Fine-tuning the teacher on the same labels}
 \label{sec:finetuned}
 
-In the main runs I did not fine-tune the teacher, because it would learn from the same few labels and
-could make the same errors as the student. Later I tried it on validation. I gave Depth Anything V2
-Small a metric output (a new $1\times1$ convolution) and trained it with SILog on the same 462 or 2,312
+In the main runs the teacher was not fine-tuned, because it would learn from the same few labels and
+could make the same errors as the student. This was tried later, on validation. Depth Anything V2 Small
+got a metric output (a new $1\times1$ convolution) and was trained with SILog on the same 462 or 2,312
 labels for 6k steps. Its AbsRel is 0.106 and 0.098 without any alignment. The small student then learns
 from its depth in one of two ways: an L1 loss on log depth in meters, where the teacher also gives the
 scale, or the usual scale-and-shift-invariant loss, which gives only the shape.
@@ -556,8 +575,8 @@ of the gain comes from the better teacher and not from the scale. The gains also
 this teacher and an average of the weights (EMA) gets 0.145 at 1\% ($-16\%$ vs.\ E1), which is as good
 as TinyViT E1 with 5\% labels.
 
-The fine-tuned teacher itself (0.106) is better than every student, even v2s with all labels (0.136). I
-also fine-tuned it with 1\% labels at $252\times196$, close to the students' input size. There it gets
+The fine-tuned teacher itself (0.106) is better than every student, even v2s with all labels (0.136). It
+was also fine-tuned with 1\% labels at $252\times196$, close to the students' input size. There it gets
 0.118 $\pm$ 0.001 (three seeds). Section~\ref{sec:discussion} discusses what this means for the student.
 
 \paragraph{With all labels.} The frozen teacher hurts here (0.164 vs.\ 0.153 on validation). A teacher
@@ -566,7 +585,7 @@ fine-tuned on all labels (0.090) no longer hurts, but the small student does not
 
 \subsection{Summary: which distillation techniques help}
 
-Table~\ref{tab:kdsummary} lists every distillation technique I tried. At 1\% only two clearly
+Table~\ref{tab:kdsummary} lists every distillation technique that was tried. At 1\% only two clearly
 help: the teacher on unlabeled images, and a teacher fine-tuned on the same labels. At 5\% several
 smaller changes help. A larger teacher or a loss on the teacher's features adds little.
 
@@ -591,7 +610,8 @@ E4, teacher on unlabeled images + edge loss & pseudo-labeling~\cite{xie2020} & 0
 \bottomrule
 \end{tabular}
 \caption{Distillation techniques on validation (AbsRel $\downarrow$, small student, best checkpoint,
-one seed unless $\pm$ is given; E1 and E4 are means of three seeds; differences under $\sim$3\% are within noise). Indented rows change E4.
+one seed unless $\pm$ is given; E1 and E4 are means of three seeds; differences under $\sim$3\% are
+within noise). Indented rows change E4.
 $^\ast$The student memorizes once the teacher is gone (last step 0.183). Details in
 Sections~\ref{sec:decay}--\ref{sec:finetuned} and
 the supplementary material.}
@@ -608,7 +628,7 @@ the supplementary material.}
   \label{fig:errors}
 \end{figure}
 
-To see \emph{what} the teacher improves, I also evaluate each prediction after multiplying it by the
+To see \emph{what} the teacher improves, each prediction is also evaluated after multiplying it by the
 ratio of the medians of real and predicted depth. This removes the error in the overall scale
 (Figure~\ref{fig:errors}, left). At 1\% the teacher reduces this scale-free error by 19\%
 (0.162 $\to$ 0.132), more than the raw error (13\%). The part of the error that comes from scale
@@ -680,8 +700,8 @@ Model & Labels & AbsRel $\downarrow$ & RMSE $\downarrow$ & $\delta_1 \uparrow$ \
 \midrule
 Eigen \& Fergus~\cite{eigen2015} & all & 0.158 & 0.641 & 0.769 \\
 FastDepth~\cite{wofk2019} (MobileNet) & all & -- & 0.604 & 0.771 \\
-\best{Ours, small student (E1)} & 100\% & \best{0.150} & \best{0.526} & \best{0.794} \\
-\best{Ours, small student (E4)} & 1\% & 0.169 & 0.580 & 0.754 \\
+\best{This project, small student (E1)} & 100\% & \best{0.150} & \best{0.526} & \best{0.794} \\
+\best{This project, small student (E4)} & 1\% & 0.169 & 0.580 & 0.754 \\
 Laina et al.~\cite{laina2016} (ResNet-50) & all & 0.127 & 0.573 & 0.811 \\
 DenseDepth~\cite{alhashim2018} (42.6M) & all & 0.123 & 0.465 & 0.846 \\
 DORN~\cite{fu2018} & all & 0.115 & 0.509 & 0.828 \\
@@ -693,32 +713,34 @@ DepthART-S~\cite{xue2026depthart} (6.0M) & all + 1.7M other & -- & 0.340 & 0.924
 \bottomrule
 \end{tabular}
 \caption{NYU Depth V2 test set. The comparison is not exact: resolution, training data and how
-RMSE is averaged differ (mine averages per-image RMSE). ``+'': unlabeled or other-dataset images used
+RMSE is averaged differ (this project averages per-image RMSE). ``+'': unlabeled or other-dataset images used
 in addition to the NYU training set.}
 \label{tab:published}
 \end{table}
 
-With all labels my student is similar to full-size models from 2015--2016 and has a higher $\delta_1$
+With all labels the student is similar to full-size models from 2015--2016 and has a higher $\delta_1$
 than FastDepth, which has a similar design (Table~\ref{tab:published}). With 1\% of the labels and the
 teacher it is still close to Eigen \& Fergus~\cite{eigen2015}. Recent large models are much more
 accurate.
 
 \paragraph{Why the closest models do better.} They train on the same NYU images, but in a different
-way. Hu et al.'s 1.7M student gets $\delta_1$ 0.802 from the NYU labels alone, close to my 0.794, and
+way. Hu et al.'s 1.7M student gets $\delta_1$ 0.802 from the NYU labels alone, close to the 0.794 of this
+project, and
 0.837 with a metric ResNet-34 teacher and 204K extra unlabeled ScanNet images.
 DepthART distills Depth Anything V2 Large into 6M students on 1.7M images from many datasets
 before fine-tuning on NYU. DenseDepth trains a 42.6M model for about 160 epochs at 640$\times$480 and
-averages each prediction with its mirror image, while my runs with all labels see about 4 epochs at
-256$\times$192. In my runs, training twice as long gave the small student a small gain at most
+averages each prediction with its mirror image, while the runs of this project with all labels see about
+4 epochs at 256$\times$192. Here, training twice as long gave the small student a small gain at most
 (supplementary material, Section~S3). A metric teacher trained on the labels, the main idea of Hu et al.,
-gave the largest gain I found at 1\% and 5\%, but not with all labels. None of these works varies the
+gave the largest gain in this project at 1\% and 5\%, but not with all labels. None of these works varies the
 number of labels.
 
 %--------------------------------------------------------------------
 \section{Discussion}
 \label{sec:discussion}
 
-\paragraph{Why the teacher helps with few labels.} I see two reasons. The first is that the teacher gives
+\paragraph{Why the teacher helps with few labels.} There are two likely reasons. The first is that the
+teacher gives
 targets for images without a label. In the ablation, using the teacher only on the labeled images changed
 little (test AbsRel 0.196 to 0.191), but using it on all images gave 0.167. The second is that the teacher
 limits memorization, like a strong regularizer. With 462 labels the student without a teacher reaches a
@@ -726,8 +748,9 @@ training SILog of 0.046, while its validation error almost stops improving. With
 SILog stays at 0.138 and the validation error is lower.
 
 \paragraph{Why it hurts with many labels.} With many labels the student no longer needs the teacher to
-avoid memorization, and real depth is a better target than relative depth. My explanation is that the two
-losses then compete. The results fit this: turning the teacher off slowly removes most of the harm, and
+avoid memorization, and real depth is a better target than relative depth. A likely explanation is that
+the two losses then compete. The results fit this: turning the teacher off slowly removes most of the
+harm, and
 also turning it off on labeled images gives the best results at 5\% and 25\%. At 1\% the same change makes
 the result much worse, because the student starts to memorize again. So the same teacher signal can be
 useful or harmful, depending on the number of labels.
@@ -739,22 +762,24 @@ Figure~\ref{fig:qual} shows this too: with the teacher the objects are sharper, 
 too far away.
 
 \paragraph{When is the small student useful?} The student is not always the best choice. The teacher
-fine-tuned on 1\% of the labels, with a small input, has a validation AbsRel of 0.118 and takes 10.1\,ms on
-my laptop GPU. The small student that learns from a fine-tuned teacher has 0.162 and takes 8.5\,ms. On a
-laptop I would use the small teacher. The student has 8$\times$ fewer parameters and needs 20$\times$ fewer
-FLOPs than this teacher, so it could make sense on a device with little memory or computing power. I did
-not test such a device, so this is still an open question.
+fine-tuned on 1\% of the labels, with a small input, has a validation AbsRel of 0.118 and takes 10.1\,ms
+on a laptop GPU. The small student that learns from a fine-tuned teacher has 0.162 and takes 8.5\,ms. On
+a laptop the small teacher is the better choice. The student has 8$\times$ fewer parameters and needs
+20$\times$ fewer
+FLOPs than this teacher, so it could make sense on a device with little memory or computing power. No
+such device was tested, so this is still an open question.
 
-\paragraph{What I did not expect.} In the proposal I expected a clear gain at both 1\% and 5\% labels. At
-1\% this was true, but at 5\% the plain recipe was only 1\% better on the test set. I needed the teacher
-decay and the GT mask to get a 5\% gain there. I also planned 63k training steps, but at 1\% two of the
-three E4 runs got clearly worse late in training, so I used 24k steps.
+\paragraph{Unexpected results.} The proposal expected a clear gain at both 1\% and 5\% labels. At
+1\% this was true, but at 5\% the plain recipe was only 1\% better on the test set. The teacher decay and
+the GT mask were needed to get a 5\% gain there. The proposal also planned 63k training steps, but at 1\%
+two of the three E4 runs got clearly worse late in training, so 24k steps were used.
 
 \paragraph{Limitations.} Most settings outside the main comparison have one seed. One seed can change AbsRel
-by about 0.003 (2\%) with many labels, and by more in some cases, so I only treat differences above roughly
-3\% as clear. I changed one hyperparameter at a time, only at 1\% labels, and did not vary the batch size,
-the fraction of labeled images per batch or the teacher ramp. I did not tune on the test set, but I
-evaluated several recipes on it, so the best value per budget in Table~\ref{tab:test} is a little
+by about 0.003 (2\%) with many labels, and by more in some cases, so only differences above roughly 3\%
+are treated as clear. One hyperparameter was changed at a time, only at 1\% labels, and the batch size,
+the fraction of labeled images per batch and the teacher ramp were not varied. Nothing was tuned on the
+test set, but several recipes were evaluated on it, so the best value per budget in Table~\ref{tab:test}
+is a little
 optimistic. The plain E1 vs.\ E4 comparison was already planned in the proposal. Finally, all results are
 on indoor NYU images with Depth Anything V2 teachers. They may be different outdoors, where depths are
 larger and the teacher is weaker far away.
@@ -762,9 +787,11 @@ larger and the teacher is weaker far away.
 %--------------------------------------------------------------------
 \section{Conclusion}
 
-This project showed me that with few labels a very small depth network can learn a lot from a large
-relative-depth model. With 1\% of the labels, a 3.15M student trained with Depth Anything V2 Small is almost as good as the same
-student trained on five times as many labels. The gain from the teacher also holds for other labeled subsets, student sizes
+This project shows that with few labels a very small depth network can learn a lot from a large
+relative-depth model. With 1\% of the labels, a 3.15M student trained with Depth Anything V2 Small is
+almost as good as the same
+student trained on five times as many labels. The gain from the teacher also holds for other labeled
+subsets, student sizes
 and learning rates, as long as the teacher weight is large enough. The teacher helps because it gives
 targets for the unlabeled images and stops the student from memorizing its few labels. It mostly
 improves the shape, and the metric scale has to come from the labels. With more labels the gain
@@ -775,27 +802,29 @@ images removes most of this harm.
 labeled images only when there are very few. (2) Testing the fine-tuned teacher on the test set, since it
 already helps on validation. (3) A teacher loss on depth instead of inverse depth, for far pixels.
 (4) Larger and transformer students on the test set with several seeds. TinyViT-11M and MobileViTv2
-students are implemented, but I did not run them because of GPU time. (5) A comparison with
+students are implemented, but were not run because of GPU time. (5) A comparison with
 semi-supervised methods such as MaskingDepth~\cite{baek2022masking} at the same label budgets, and other
 datasets.
 
 %--------------------------------------------------------------------
 \section*{Code and Acknowledgements}
 
-I used Claude Code, an AI coding assistant, to write much of the code and to edit the text of this report.
+I used Claude Code, an AI coding assistant, to write much of the code and to rewrite
+and edit the text of this report.
 I chose the research question and the experiments, ran them, and checked the results.
 
-The code was written for this project (repository linked in the introduction). It uses PyTorch
+The repository is linked in the introduction. The code uses PyTorch
 and torchvision~\cite{paszke2019} (MobileNetV3 and EfficientNet encoders), timm~\cite{wightman2019}
 (TinyViT), Hugging Face Transformers~\cite{wolf2020} (Depth Anything V2~\cite{yang2024dav2}), the
 DenseDepth copy of NYU Depth V2~\cite{alhashim2018}, Places365~\cite{zhou2018}, and the losses of
-Eigen et al.~\cite{eigen2014} and MiDaS~\cite{ranftl2022}. Six trained students (small with 1\%, 5\% and 25\% labels, b3 with 5\%, v2s with 5\% and 100\%) are at
+Eigen et al.~\cite{eigen2014} and MiDaS~\cite{ranftl2022}. Six trained students (small with 1\%, 5\% and
+25\% labels, b3 with 5\%, v2s with 5\% and 100\%) are at
 \url{https://huggingface.co/oguzkagangocmez/kd-depth-students}.
 
 %--------------------------------------------------------------------
 \begin{thebibliography}{99}
-\scriptsize
-\setlength{\itemsep}{0pt}
+\footnotesize
+\setlength{\itemsep}{-2pt}
 
 \bibitem{eigen2014}
 D.~Eigen, C.~Puhrsch, and R.~Fergus.
