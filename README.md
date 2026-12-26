@@ -9,7 +9,7 @@ needs photos with measured depth ("labels"), which are slow to collect. So a sma
 **student**, also learns from a large pretrained network, the **teacher** (Depth Anything V2), on photos
 without labels. The question is when the teacher really helps, and when it does not.
 
-**[Report (PDF)](docs/report/report.pdf)** · [Supplement (LaTeX)](docs/report/supplementary.tex) ·
+**[Report (PDF)](docs/report/report.pdf)** ·
 [All results](results/README.md) · [Trained models](https://huggingface.co/oguzkagangocmez/kd-depth-students)
 
 ![A photo, the teacher's depth and the depth predicted by six students](figures/example.png)
