@@ -31,6 +31,9 @@ venv/
 *.fdb_latexmk
 docs/**/*.log
 
+# Handed in on the LMS as its own file; build it from supplementary.tex
+docs/report/supplementary.pdf
+
 # OS / editor
 .DS_Store
 .vscode/
