@@ -393,15 +393,15 @@ smaller and the best validation error was not worse (0.176 against 0.182), so al
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}
 Recipe & 1\% & 5\% & 1\% & 5\% \\
 \midrule
-E1 labels only                          & 0.199 & 0.166 & 0.196 & 0.167 \\
+E1 labels only                          & 0.199 & \best{0.166} & 0.196 & 0.167 \\
 E2 + teacher on labeled images          & 0.195 & 0.174 & 0.191 & 0.164 \\
-E3 + teacher on all images              & 0.177 & 0.172 & \best{0.167} & \best{0.157} \\
+E3 + teacher on all images              & 0.177 & 0.172 & 0.167 & \best{0.157} \\
 E4 + teacher on all images + edge loss  & \best{0.176} & 0.170 & \best{0.166} & 0.165 \\
 \bottomrule
 \end{tabular}
 \caption{AbsRel ($\downarrow$) of the four recipes. E2 and E3 use one seed; for E1 and E4 the
 validation columns are means over three seeds and the test columns seed 0, so every test number
-comes from the same seed.}
+comes from the same seed. Bold: lowest value in a column.}
 \label{tab:ablation}
 \end{table}
 
@@ -412,7 +412,8 @@ about equal. On the test set E3 is better at 5\%, but this is only one seed.
 \subsection{Robustness of the 1\% result}
 
 Figure~\ref{fig:checks} repeats the 1\% comparison in eight other settings. The teacher reduces the
-test AbsRel in all of them: on two other random labeled subsets ($-12\%$, $-13\%$), with the 1M and 4M
+test AbsRel in all of them: on two other random choices of the 462 labeled
+images ($k=1$ and $k=2$ in the figure, $-12\%$ and $-13\%$), with the 1M and 4M
 students ($-7\%$, $-4\%$), with 63k steps ($-9\%$), and together with augmentation ($-11\%$), a larger
 weight decay ($-13\%$) and dropout ($-6\%$).
 
@@ -702,7 +703,7 @@ Model & Labels & AbsRel $\downarrow$ & RMSE $\downarrow$ & $\delta_1 \uparrow$ \
 Eigen \& Fergus~\cite{eigen2015} & all & 0.158 & 0.641 & 0.769 \\
 FastDepth~\cite{wofk2019} (MobileNet) & all & -- & 0.604 & 0.771 \\
 \best{This project, small student (E1)} & 100\% & \best{0.150} & \best{0.526} & \best{0.794} \\
-\best{This project, small student (E4)} & 1\% & 0.169 & 0.580 & 0.754 \\
+\best{This project, small student (E4)} & 1\% & \best{0.169} & \best{0.580} & \best{0.754} \\
 Laina et al.~\cite{laina2016} (ResNet-50) & all & 0.127 & 0.573 & 0.811 \\
 DenseDepth~\cite{alhashim2018} (42.6M) & all & 0.123 & 0.465 & 0.846 \\
 DORN~\cite{fu2018} & all & 0.115 & 0.509 & 0.828 \\
@@ -715,7 +716,7 @@ DepthART-S~\cite{xue2026depthart} (6.0M) & all + 1.7M other & -- & 0.340 & 0.924
 \end{tabular}
 \caption{NYU Depth V2 test set. The comparison is not exact: resolution, training data and how
 RMSE is averaged differ (this project averages per-image RMSE). ``+'': unlabeled or other-dataset images used
-in addition to the NYU training set.}
+in addition to the NYU training set. Bold: this project.}
 \label{tab:published}
 \end{table}
 
