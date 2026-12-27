@@ -119,8 +119,8 @@ into a mobile one, with every label available. Hu et al.~\cite{hu2021kd} distill
 teacher into a 1.7M MobileNetV2 student on NYU and added unlabeled ScanNet images, again with all
 NYU labels. Distill Any Depth~\cite{he2025distill} and ZipDepth~\cite{tosi2026zipdepth} distill a
 foundation model with losses similar to the ones used here, but their students predict relative depth and see no
-real depth (ZipDepth uses 14.1M images). DepthART~\cite{xue2026depthart} (6--33M) and Huang and
-Chen~\cite{huang2026light} (14--21M) distill Depth Anything into small students for NYU, but with a
+real depth (ZipDepth uses 14.1M images). DepthART~\cite{xue2026depthart} (6--33M) distills Depth Anything into
+small students for NYU, and Huang and Chen~\cite{huang2026light} (14--21M) prune it, both with a
 fixed set of labels. This project looks at the opposite end: a very small metric student, one dataset,
 one GPU and only a few labeled images. No earlier work was found that measures how much a depth
 foundation model helps a small metric student as the labels go from 100\% down to 1\%.
