@@ -97,8 +97,8 @@ The code, run logs and results are public.\footnote{\url{https://github.com/oguz
 \paragraph{Supervised monocular depth.} Eigen et al.~\cite{eigen2014} trained the first deep
 network for depth from a single image and proposed the scale-invariant log loss, which is used here on
 the labeled images. Later models improved the accuracy on NYU with deeper encoders and better decoders:
-Laina et al.~\cite{laina2016} (a fully convolutional ResNet-50), DORN~\cite{fu2018} (depth as
-ordinal regression) and BTS~\cite{lee2019} (local planar guidance). They are all large and use every
+Laina et al.~\cite{laina2016} (a fully convolutional ResNet-50), DORN~\cite{fu2018} (predicts
+ordered depth intervals) and BTS~\cite{lee2019} (describes small patches as flat planes). They are all large and use every
 label.
 
 \paragraph{Lightweight depth.} FastDepth~\cite{wofk2019} showed that a MobileNet encoder with a
@@ -132,10 +132,10 @@ and its targets are only relative. MaskingDepth~\cite{baek2022masking} varies th
 labels for a ViT-B depth model that is trained to be consistent with its own predictions. Its gain
 drops from 9\% with 10 labeled images to 1\% with all of them. Lanzillotta et
 al.~\cite{lanzillotta2025} show for classification that distillation helps most when there is little
-data. The results of this project show the same pattern for depth. Turning the teacher off slowly is
-similar to the
-teacher annealing of BAM!~\cite{clark2019bam}, and using the teacher only on unlabeled images is the
-usual semi-supervised setup.
+data. The results of this project show the same pattern for depth. In some runs the
+teacher's weight slowly goes to zero during training. This is similar to ``teacher annealing'' in the
+BAM! method~\cite{clark2019bam}, where the student moves from the teacher's outputs to the real labels.
+Using the teacher only on unlabeled images is the usual semi-supervised setup.
 
 %--------------------------------------------------------------------
 \section{Data}
@@ -379,7 +379,8 @@ validation error is lower.
 
 \paragraph{Training length.} The original plan was 63k steps. At 1\%, the three E4 seeds reached their
 best validation error at 21k, 12k and 45k steps, and two of them got clearly worse after that (final
-AbsRel 0.196 $\pm$ 0.011) because the predicted scale drifted. With 24k steps this problem was much
+AbsRel 0.196 $\pm$ 0.011) because the overall scale of the
+predictions became wrong. With 24k steps this problem was much
 smaller and the best validation error was not worse (0.176 against 0.182), so all later runs use 24k steps.
 
 \subsection{Ablation: which part of the teacher helps}
@@ -599,7 +600,7 @@ E1, labels only & -- & 0.199 & 0.166 \\
 E4, teacher on unlabeled images + edge loss & pseudo-labeling~\cite{xie2020} & 0.176 & 0.170 \\
 \midrule
 \quad teacher fades out (decay) & BAM!~\cite{clark2019bam} & 0.175$^\ast$ & 0.163 \\
-\quad\quad + teacher off labeled images (GT mask) & semi-supervised practice & 0.189 & 0.161 $\pm$ 0.003 \\
+\quad\quad + teacher off labeled images (GT mask) & usual semi-supervised setup & 0.189 & 0.161 $\pm$ 0.003 \\
 \quad\quad\quad + strong perturbation & Depth Anything~\cite{yang2024dav1} & -- & 0.159 $\pm$ 0.001 \\
 \quad EMA of the student & Mean Teacher~\cite{tarvainen2017} & 0.176 & 0.166 \\
 \quad strong perturbation & Depth Anything~\cite{yang2024dav1} & 0.176 & 0.164 \\
@@ -687,7 +688,7 @@ Table~\ref{tab:speed} compares the models. The small student has 8$\times$ fewer
 teacher. Compared with the teacher at its normal input size, it needs 144$\times$ fewer FLOPs and is
 5$\times$ faster. If the teacher gets an input as small as the student's, the student is only
 1.2$\times$ faster (8.5 against 10.1\,ms). The speed-up is much smaller than the FLOP ratio because at
-batch 1 most of the GPU time of such small networks is launch overhead. On the CPU the students
+batch 1 the GPU spends most of its time starting the operations, not computing them. On the CPU the students
 were not faster than the teacher at the same input size.
 
 \subsection{Comparison with published models}
